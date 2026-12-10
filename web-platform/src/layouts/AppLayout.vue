@@ -21,7 +21,7 @@
                         <AppIcon name="wms" />
                         <span>租户管理</span>
                     </template>
-                    <el-menu-item index="/tenants" disabled>租户列表</el-menu-item>
+                    <el-menu-item index="/platform/tenants">租户列表</el-menu-item>
                     <el-menu-item index="/tenants/onboarding" disabled>开通审核</el-menu-item>
                 </el-sub-menu>
                 <el-sub-menu index="members">

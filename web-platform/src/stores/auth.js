@@ -47,7 +47,7 @@ export const useAuthStore = defineStore('auth', {
             this.user = me.data.data;
             const platformMe = await getMe();
             this.permissions = platformMe.data.data.permissions ?? [];
-            this.menu = ['platform.overview'];
+            this.menu = ['platform.overview', 'platform.tenants'];
         },
 
         async logout() {

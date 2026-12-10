@@ -28,6 +28,7 @@
 | 函数 | 参数 | 返回 |
 | --- | --- | --- |
 | `get_me` | `p_access_token_hash BYTEA, p_request_id UUID` | `{ok, member?:{id,user_id,status}, permissions?:TEXT[], error?}` |
+| `list_tenants` | `p_access_token_hash BYTEA, p_request_id UUID, p_limit INTEGER DEFAULT 20, p_cursor BIGINT DEFAULT NULL, p_status TEXT DEFAULT NULL, p_keyword TEXT DEFAULT NULL, p_offset INTEGER DEFAULT 0` | `{ok, items?:[{id,code,name,status,owner_member_id,created_at}], total?:TEXT, limit?:INTEGER, offset?:INTEGER, next_cursor?:TEXT, error?}` |
 
 ### api_tenant
 

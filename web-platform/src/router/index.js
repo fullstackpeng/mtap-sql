@@ -6,7 +6,7 @@ import Home from '@/views/Home.vue';
 import Login from '@/views/Login.vue';
 import NotFound from '@/views/NotFound.vue';
 import { useAuthStore } from '@/stores/auth.js';
-import { resolveView, viewKeys } from './viewMap.js';
+import { resolveView, viewKeys, viewMeta } from './viewMap.js';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -41,7 +41,7 @@ export function syncDynamicRoutes(keys) {
             path: key.replace('.', '/'),
             name: key,
             component,
-            meta: { title: key, permission: key },
+            meta: { title: viewMeta[key] ?? key, permission: key },
         });
     }
 }
