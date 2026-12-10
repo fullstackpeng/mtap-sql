@@ -1,0 +1,46 @@
+export class AppError extends Error {
+    constructor(statusCode, code, message) {
+        super(message ?? code);
+        this.statusCode = statusCode;
+        this.code = code;
+    }
+}
+
+const errorStatus = {
+    INVALID_CREDENTIALS: 401,
+    INVALID_TOKEN: 401,
+    SESSION_INVALID: 401,
+    INVALID_REFRESH_TOKEN: 401,
+    REFRESH_REUSE: 401,
+    REFRESH_EXPIRED: 401,
+    AUDIENCE_MISMATCH: 403,
+    NOT_PLATFORM_MEMBER: 403,
+    NOT_ACTIVE_MEMBER: 403,
+    STALE_CREDENTIAL: 409,
+    INVALID_ARGUMENT: 422,
+    INVALID_AUDIENCE: 422,
+};
+
+export function mapResult(result) {
+    if (result?.ok === true) {
+        return result;
+    }
+    const code = result?.error ?? 'INTERNAL_ERROR';
+    const statusCode = errorStatus[code] ?? (code === 'INTERNAL_ERROR' ? 500 : 422);
+    throw new AppError(statusCode, code);
+}
+
+export function ok(data, requestId) {
+    return { code: 'OK', data, request_id: requestId };
+}
+
+export const envelopeSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['code', 'data', 'request_id'],
+    properties: {
+        code: { type: 'string' },
+        data: {},
+        request_id: { type: 'string' },
+    },
+};

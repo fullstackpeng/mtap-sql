@@ -1,0 +1,70 @@
+import { defineStore } from 'pinia';
+import { getCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth';
+import { getMe } from '@/api/platform';
+import { refreshHttp } from '@/utils/http';
+
+export const useAuthStore = defineStore('auth', {
+    state: () => ({
+        accessToken: null,
+        user: null,
+        permissions: [],
+        menu: [],
+        tenants: [],
+        audience: 'platform',
+    }),
+
+    getters: {
+        isAuthenticated: (state) => Boolean(state.accessToken),
+    },
+
+    actions: {
+        applyTokens(data) {
+            this.accessToken = data?.access_token ?? null;
+        },
+
+        async silentRefresh() {
+            try {
+                const response = await refreshHttp.post('/auth/refresh');
+                this.applyTokens(response.data.data);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+
+        async login(username, password) {
+            const response = await loginRequest({
+                username,
+                password,
+                audience: this.audience,
+            });
+            this.applyTokens(response.data.data);
+            await this.fetchMe();
+        },
+
+        async fetchMe() {
+            const me = await getCurrentUser();
+            this.user = me.data.data;
+            const platformMe = await getMe();
+            this.permissions = platformMe.data.data.permissions ?? [];
+            this.menu = ['platform.overview'];
+        },
+
+        async logout() {
+            try {
+                await logoutRequest();
+            } catch {
+                // 即使后端失败，也清理本地状态。
+            }
+            this.clear();
+        },
+
+        clear() {
+            this.accessToken = null;
+            this.user = null;
+            this.permissions = [];
+            this.menu = [];
+            this.tenants = [];
+        },
+    },
+});

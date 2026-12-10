@@ -1,0 +1,10 @@
+:root {
+    --app-primary: #409eff;
+    --app-bg: #f5f7fa;
+    --app-border: #e4e7ed;
+    --app-text: #303133;
+    --app-text-secondary: #606266;
+    --app-radius: 6px;
+    --app-space: 8px;
+    --app-font-size: 14px;
+}

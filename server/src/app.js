@@ -1,0 +1,57 @@
+import cookie from '@fastify/cookie';
+import Fastify, { LogController } from 'fastify';
+import { createPools, loadConfig } from './config/index.js';
+import { registerDb } from './plugins/db.js';
+import { registerErrors } from './plugins/errors.js';
+import { registerRequestContext } from './plugins/request-context.js';
+import { newRequestId } from './shared/tokens.js';
+import { registerHealth } from './modules/health/routes.js';
+import { registerAuthRoutes } from './modules/auth/routes.js';
+import { createAuthService } from './modules/auth/service.js';
+import { registerPlatformRoutes } from './modules/platform/routes.js';
+import { registerTenantRoutes } from './modules/tenant/routes.js';
+
+export async function buildApp({ config, pools, logger } = {}) {
+    const resolvedConfig = config ?? loadConfig();
+    const resolvedPools = pools ?? createPools(resolvedConfig);
+
+    const loggerOption =
+        logger === undefined
+            ? {
+                  level: resolvedConfig.logLevel,
+                  redact: {
+                      paths: [
+                          'req.headers.authorization',
+                          'req.headers.cookie',
+                          'password',
+                          'access_token',
+                          'refresh_token',
+                          'token_digest',
+                      ],
+                      remove: true,
+                  },
+              }
+            : logger;
+
+    const app = Fastify({
+        logger: loggerOption,
+        genReqId: newRequestId,
+        requestIdHeader: false,
+        logController: new LogController({ disableRequestLogging: true }),
+        bodyLimit: 1024 * 1024,
+    });
+
+    await app.register(cookie);
+    await registerDb(app, resolvedPools);
+    await registerRequestContext(app);
+    await registerErrors(app);
+
+    await registerHealth(app);
+
+    const authService = createAuthService(resolvedPools, resolvedConfig);
+    await registerAuthRoutes(app, authService);
+    await registerPlatformRoutes(app);
+    await registerTenantRoutes(app);
+
+    return app;
+}

@@ -1,0 +1,7 @@
+# Flyway 配置参考。本地开发使用 database/scripts/migrate.mjs；生产使用 Flyway CLI。
+[flyway]
+url = "jdbc:postgresql://127.0.0.1:5432/mtap-sql"
+user = "db_migrator"
+locations = ["filesystem:database/migrations", "filesystem:database/repeatable"]
+baselineOnMigrate = false
+validateMigrationNaming = true
