@@ -1,31 +1,109 @@
 <template>
-    <el-card class="login-card">
-        <h2 class="login-title">平台端登录</h2>
-        <el-form :model="form" label-width="72px" @submit.prevent="submit">
-            <el-form-item label="账号">
-                <el-input v-model="form.username" autocomplete="username" />
-            </el-form-item>
-            <el-form-item label="密码">
-                <el-input
-                    v-model="form.password"
-                    type="password"
-                    autocomplete="current-password"
-                    show-password
-                />
-            </el-form-item>
-            <el-button type="primary" :loading="loading" class="login-button" @click="submit">
-                登录
-            </el-button>
-        </el-form>
-    </el-card>
+    <div class="login-page">
+        <aside class="brand-panel">
+            <div class="brand-head">
+                <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="logoGradient" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#4facfe" />
+                            <stop offset="100%" stop-color="#7b5cff" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M6 24a8 8 0 0 1 12-7 8 8 0 0 1 14 3 7 7 0 0 1-3 13H10A7 7 0 0 1 6 24z" fill="url(#logoGradient)" />
+                    <circle cx="15" cy="18" r="3" fill="#ffffff" opacity=".85" />
+                </svg>
+                <span>平台管理系统</span>
+            </div>
+
+            <div class="brand-main">
+                <svg class="hero-art" viewBox="0 0 520 340" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="heroBase" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#5b8cff" />
+                            <stop offset="100%" stop-color="#2a4fd6" />
+                        </linearGradient>
+                        <linearGradient id="heroScreen" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#89f7fe" />
+                            <stop offset="100%" stop-color="#4f7cff" />
+                        </linearGradient>
+                        <linearGradient id="heroPink" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#a86bff" />
+                            <stop offset="100%" stop-color="#6a4bff" />
+                        </linearGradient>
+                    </defs>
+                    <ellipse cx="260" cy="276" rx="158" ry="30" fill="#b9cdf5" opacity=".45" />
+                    <polygon points="260,250 405,190 260,130 115,190" fill="url(#heroBase)" />
+                    <polygon points="260,238 383,190 260,142 137,190" fill="#79a5ff" opacity=".55" />
+                    <polygon points="260,250 405,190 405,204 260,264 115,204 115,190" fill="#1f3fae" opacity=".8" />
+                    <path d="M160 182l34-16v-38l-34 16z" fill="url(#heroPink)" />
+                    <path d="M160 182l34-16 34 16-34 16z" fill="#7f5cff" />
+                    <path d="M194 166l34-16v38l-34 16z" fill="#5b41d8" />
+                    <rect x="236" y="130" width="56" height="40" rx="5" fill="#e8f1ff" transform="skewY(-9)" />
+                    <rect x="244" y="136" width="40" height="28" rx="3" fill="url(#heroScreen)" transform="skewY(-9)" />
+                    <rect x="316" y="86" width="78" height="54" rx="6" fill="#eef4ff" transform="skewY(-8)" />
+                    <rect x="324" y="94" width="62" height="38" rx="4" fill="url(#heroScreen)" transform="skewY(-8)" />
+                    <path d="M330 120l14-14 10 10 14-19" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="212" cy="232" r="12" fill="#6f8dff" />
+                    <circle cx="238" cy="244" r="7" fill="#a86bff" />
+                    <ellipse cx="310" cy="218" rx="20" ry="9" fill="#5ce1e6" opacity=".8" />
+                    <path d="M370 160a34 34 0 0 1 34 34" fill="none" stroke="#8ef0ff" stroke-width="3" stroke-dasharray="6 6" />
+                </svg>
+                <h1>统一治理租户、订阅与平台权限</h1>
+                <p>租户生命周期 · 套餐订阅 · 平台 RBAC · 安全审计</p>
+            </div>
+
+            <div class="brand-foot">© 2026 平台管理系统</div>
+        </aside>
+
+        <main class="form-panel">
+            <div class="form-toolbar">
+                <AppIcon name="search" />
+                <span class="toolbar-divider" />
+                <AppIcon name="db" />
+                <AppIcon name="menu" />
+                <AppIcon name="moon" />
+            </div>
+
+            <div class="login-box">
+                <h2>欢迎回来 <span class="wave">👋</span></h2>
+                <p class="subtitle">请输入平台管理账号以管理租户、订阅与平台权限</p>
+
+                <el-form :model="form" label-width="0" @submit.prevent="submit">
+                    <el-form-item class="field">
+                        <el-input v-model="form.username" placeholder="admin" autocomplete="username" />
+                    </el-form-item>
+                    <el-form-item class="field">
+                        <el-input
+                            v-model="form.password"
+                            type="password"
+                            placeholder="请输入密码"
+                            autocomplete="current-password"
+                            show-password
+                        />
+                    </el-form-item>
+
+                    <el-button type="primary" class="submit" :loading="loading" @click="submit">
+                        登录
+                    </el-button>
+                </el-form>
+            </div>
+
+            <div class="form-footer">
+                <span>ICP备 00000000号</span>
+                <span>Copyright © 2026 平台管理系统</span>
+            </div>
+        </main>
+    </div>
 </template>
 
 <script>
 import { ElMessage } from 'element-plus';
+import AppIcon from '@/components/AppIcon.vue';
 import { useAuthStore } from '@/stores/auth.js';
 
 export default {
     name: 'LoginView',
+    components: { AppIcon },
     data() {
         return {
             auth: useAuthStore(),
@@ -46,20 +124,147 @@ export default {
                 this.loading = false;
             }
         },
+
     },
 };
 </script>
 
 <style scoped>
-.login-card {
-    width: 400px;
+.login-page {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 46% 54%;
+    background: #ffffff;
 }
-.login-title {
-    margin: 0 0 24px;
+
+.brand-panel {
+    position: relative;
+    padding: 28px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(145deg, #eef2f8 0%, #dbe7fb 52%, #c9dcf8 100%);
+    overflow: hidden;
+}
+.brand-panel::after {
+    content: '';
+    position: absolute;
+    width: 420px;
+    height: 420px;
+    right: -160px;
+    top: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(91, 140, 255, 0.22), transparent 70%);
+}
+.brand-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #303133;
+}
+.logo {
+    width: 32px;
+    height: 32px;
+}
+.brand-main {
+    position: relative;
+    z-index: 1;
     text-align: center;
-    font-size: 20px;
 }
-.login-button {
+.hero-art {
+    width: min(90%, 520px);
+    height: auto;
+}
+.brand-main h1 {
+    margin: 8px 0 6px;
+    font-size: 24px;
+    color: #2b3a55;
+}
+.brand-main p {
+    margin: 0;
+    font-size: 13px;
+    color: #6b7a95;
+    letter-spacing: 1px;
+}
+.brand-foot {
+    position: relative;
+    z-index: 1;
+    font-size: 12px;
+    color: #8a97ad;
+}
+
+.form-panel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 24px 64px;
+}
+.form-toolbar {
+    position: absolute;
+    top: 22px;
+    right: 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #909399;
+}
+.form-toolbar .app-icon {
+    width: 16px;
+    height: 16px;
+}
+.toolbar-divider {
+    width: 1px;
+    height: 14px;
+    background: #dcdfe6;
+}
+.login-box {
     width: 100%;
+    max-width: 360px;
+}
+.login-box h2 {
+    margin: 0 0 8px;
+    font-size: 30px;
+    color: #1f2d3d;
+}
+.wave {
+    font-size: 24px;
+}
+.subtitle {
+    margin: 0 0 28px;
+    font-size: 13px;
+    color: #909399;
+}
+.field {
+    margin-bottom: 18px;
+}
+.submit {
+    width: 100%;
+    height: 42px;
+    font-weight: 600;
+}
+.form-footer {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    font-size: 11px;
+    color: #c0c4cc;
+}
+
+@media (max-width: 900px) {
+    .login-page {
+        grid-template-columns: 1fr;
+    }
+    .brand-panel {
+        display: none;
+    }
 }
 </style>
