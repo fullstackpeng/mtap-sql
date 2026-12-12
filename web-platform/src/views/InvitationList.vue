@@ -65,7 +65,17 @@
                     <div class="empty-state">暂无邀请</div>
                 </template>
             </el-table>
-        </el-card>
+                    <div class="list-footer">
+                <el-pagination
+                    background
+                    layout="total, prev, pager, next"
+                    :total="Number(total)"
+                    :page-size="limit"
+                    :current-page="page"
+                    @current-change="onPage"
+                />
+            </div>
+</el-card>
 
         <el-dialog v-model="dialogVisible" title="邀请平台成员" width="420px" @open="loadCandidates">
             <el-form :model="form" label-width="90px">
@@ -141,6 +151,9 @@ export default {
         return {
             items: [],
             loading: false,
+            page: 1,
+            limit: 20,
+            total: 0,
             dialogVisible: false,
             accountDialog: false,
             saving: false,
@@ -152,14 +165,18 @@ export default {
     mounted() {
         this.load();
     },
+    watch: {
+        page() { this.load(); },
+    },
     methods: {
         formatDateTime,
+        onPage(page) { this.page = page; },
         async load() {
             this.loading = true;
             try {
-                const response = await listInvitations();
+                const response = await listInvitations({ limit: this.limit, offset: (this.page - 1) * this.limit });
                 const result = response.data.data;
-                if (result.ok) this.items = result.items ?? [];
+                if (result.ok) { this.items = result.items ?? []; this.total = Number(result.total ?? 0); }
                 else ElMessage.error(result.error ?? '加载失败');
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '加载失败');
@@ -297,5 +314,10 @@ export default {
     margin-top: 4px;
     font-size: 12px;
     color: #909399;
+}
+.list-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
 }
 </style>

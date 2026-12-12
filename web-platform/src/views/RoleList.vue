@@ -73,7 +73,17 @@
                 </el-table-column>
                 <template #empty><div class="empty-state">暂无角色</div></template>
             </el-table>
-        </el-card>
+                    <div class="list-footer">
+                <el-pagination
+                    background
+                    layout="total, prev, pager, next"
+                    :total="Number(total)"
+                    :page-size="limit"
+                    :current-page="page"
+                    @current-change="onPage"
+                />
+            </div>
+</el-card>
 
         <el-dialog v-model="formVisible" :title="formMode === 'create' ? '新建角色' : '编辑角色'" width="460px">
             <el-form :model="form" label-width="80px">
@@ -139,6 +149,9 @@ export default {
             roles: [],
             allPermissions: [],
             loading: false,
+            page: 1,
+            limit: 20,
+            total: 0,
             saving: false,
             formVisible: false,
             formMode: 'create',
@@ -166,13 +179,17 @@ export default {
         this.load();
         this.loadPermissions();
     },
+    watch: {
+        page() { this.load(); },
+    },
     methods: {
+        onPage(page) { this.page = page; },
         async load() {
             this.loading = true;
             try {
-                const response = await listRoles();
+                const response = await listRoles({ limit: this.limit, offset: (this.page - 1) * this.limit });
                 const result = response.data.data;
-                if (result.ok) this.roles = result.roles ?? [];
+                if (result.ok) { this.roles = result.roles ?? []; this.total = Number(result.total ?? 0); }
                 else ElMessage.error(result.error ?? '加载失败');
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '加载失败');
@@ -327,5 +344,10 @@ export default {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
+}
+.list-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
 }
 </style>

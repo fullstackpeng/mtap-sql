@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', {
         user: null,
         permissions: [],
         menu: [],
+        menuTree: [],
         tenants: [],
         audience: 'platform',
     }),
@@ -51,7 +52,8 @@ export const useAuthStore = defineStore('auth', {
             this.user = me.data.data;
             const platformMe = await getMe();
             this.permissions = platformMe.data.data.permissions ?? [];
-            this.menu = ['platform.overview', 'platform.tenants'];
+            this.menu = platformMe.data.data.menu ?? [];
+            this.menuTree = platformMe.data.data.menu_tree ?? [];
         },
 
         async logout() {
@@ -70,6 +72,7 @@ export const useAuthStore = defineStore('auth', {
             this.user = null;
             this.permissions = [];
             this.menu = [];
+            this.menuTree = [];
             this.tenants = [];
         },
     },

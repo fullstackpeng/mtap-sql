@@ -12,6 +12,7 @@ import { registerPlatformRoutes } from './modules/platform/routes.js';
 import { registerTenantRoutes } from './modules/tenant/routes.js';
 import { registerSystemRoutes } from './modules/system/routes.js';
 import { registerPlatformRbacRoutes } from './modules/platform-rbac/routes.js';
+import { registerAuditRoutes } from './modules/audit/routes.js';
 
 export async function buildApp({ config, pools, logger } = {}) {
     const resolvedConfig = config ?? loadConfig();
@@ -56,6 +57,7 @@ export async function buildApp({ config, pools, logger } = {}) {
     await registerTenantRoutes(app);
     await registerSystemRoutes(app);
     await registerPlatformRbacRoutes(app);
+    await registerAuditRoutes(app);
 
     return app;
 }

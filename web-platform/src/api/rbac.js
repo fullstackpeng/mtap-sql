@@ -4,8 +4,8 @@ export function listMembers(params) {
     return http.get('/platform/members', { params });
 }
 
-export function listRoles() {
-    return http.get('/platform/roles');
+export function listRoles(params) {
+    return http.get('/platform/roles', { params });
 }
 
 export function createAccount(payload) {
@@ -36,16 +36,20 @@ export function revokeRole(memberId, roleId) {
     return http.delete(`/platform/members/${memberId}/roles/${roleId}`);
 }
 
-export function listPermissions() {
-    return http.get('/platform/permissions');
+export function listPermissions(params) {
+    return http.get('/platform/permissions', { params });
+}
+
+export function listMenus(params) {
+    return http.get('/platform/menus', { params });
 }
 
 export function memberAction(id, action, payload = {}) {
     return http.post(`/platform/members/${id}/${action}`, payload);
 }
 
-export function listInvitations() {
-    return http.get('/platform/invitations');
+export function listInvitations(params) {
+    return http.get('/platform/invitations', { params });
 }
 
 export function memberCandidates() {

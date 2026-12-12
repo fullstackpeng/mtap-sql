@@ -105,7 +105,9 @@ GRANT EXECUTE ON FUNCTION api_platform.list_members(BYTEA, UUID, INTEGER, INTEGE
 
 CREATE OR REPLACE FUNCTION api_platform.list_roles(
     p_access_token_hash BYTEA,
-    p_request_id        UUID
+    p_request_id        UUID,
+    p_limit             INTEGER DEFAULT 20,
+    p_offset            INTEGER DEFAULT 0
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -113,10 +115,14 @@ SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
-    v_auth JSONB;
+    v_auth  JSONB;
     v_items JSONB;
+    v_total BIGINT;
 BEGIN
     v_auth := auth.verify_access_token(p_access_token_hash, 'platform', p_request_id);
+    IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100 OR p_offset IS NULL OR p_offset < 0 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'INVALID_ARGUMENT');
+    END IF;
     IF NOT (v_auth->>'ok')::BOOLEAN THEN
         RETURN v_auth;
     END IF;
@@ -152,20 +158,28 @@ BEGIN
             )
         ) ORDER BY r.id
     ), '[]'::JSONB) INTO v_items
-    FROM platform.roles AS r
-    WHERE r.deleted_at IS NULL;
+    FROM (
+        SELECT r0.* FROM platform.roles AS r0
+        WHERE r0.deleted_at IS NULL
+        ORDER BY r0.id LIMIT p_limit OFFSET p_offset
+    ) AS r;
 
-    RETURN jsonb_build_object('ok', true, 'roles', v_items);
+    SELECT count(*) INTO v_total FROM platform.roles AS r0 WHERE r0.deleted_at IS NULL;
+
+    RETURN jsonb_build_object('ok', true, 'roles', v_items, 'total', v_total::TEXT,
+                              'limit', p_limit, 'offset', p_offset);
 END
 $function$;
-ALTER FUNCTION api_platform.list_roles(BYTEA, UUID) OWNER TO platform_executor;
-REVOKE ALL ON FUNCTION api_platform.list_roles(BYTEA, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api_platform.list_roles(BYTEA, UUID) TO platform_api;
+ALTER FUNCTION api_platform.list_roles(BYTEA, UUID, INTEGER, INTEGER) OWNER TO platform_executor;
+REVOKE ALL ON FUNCTION api_platform.list_roles(BYTEA, UUID, INTEGER, INTEGER) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api_platform.list_roles(BYTEA, UUID, INTEGER, INTEGER) TO platform_api;
 
 
 CREATE OR REPLACE FUNCTION api_platform.list_permissions(
     p_access_token_hash BYTEA,
-    p_request_id        UUID
+    p_request_id        UUID,
+    p_limit             INTEGER DEFAULT 20,
+    p_offset            INTEGER DEFAULT 0
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -173,10 +187,14 @@ SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
-    v_auth JSONB;
+    v_auth  JSONB;
     v_items JSONB;
+    v_total BIGINT;
 BEGIN
     v_auth := auth.verify_access_token(p_access_token_hash, 'platform', p_request_id);
+    IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100 OR p_offset IS NULL OR p_offset < 0 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'INVALID_ARGUMENT');
+    END IF;
     IF NOT (v_auth->>'ok')::BOOLEAN THEN
         RETURN v_auth;
     END IF;
@@ -205,11 +223,17 @@ BEGIN
             'is_enabled', p.is_enabled
         ) ORDER BY p.code
     ), '[]'::JSONB) INTO v_items
-    FROM platform.permissions AS p;
+    FROM (
+        SELECT p0.* FROM platform.permissions AS p0
+        ORDER BY p0.code LIMIT p_limit OFFSET p_offset
+    ) AS p;
 
-    RETURN jsonb_build_object('ok', true, 'permissions', v_items);
+    SELECT count(*) INTO v_total FROM platform.permissions;
+
+    RETURN jsonb_build_object('ok', true, 'permissions', v_items, 'total', v_total::TEXT,
+                              'limit', p_limit, 'offset', p_offset);
 END
 $function$;
-ALTER FUNCTION api_platform.list_permissions(BYTEA, UUID) OWNER TO platform_executor;
-REVOKE ALL ON FUNCTION api_platform.list_permissions(BYTEA, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api_platform.list_permissions(BYTEA, UUID) TO platform_api;
+ALTER FUNCTION api_platform.list_permissions(BYTEA, UUID, INTEGER, INTEGER) OWNER TO platform_executor;
+REVOKE ALL ON FUNCTION api_platform.list_permissions(BYTEA, UUID, INTEGER, INTEGER) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api_platform.list_permissions(BYTEA, UUID, INTEGER, INTEGER) TO platform_api;

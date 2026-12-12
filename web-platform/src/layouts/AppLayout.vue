@@ -15,61 +15,7 @@
                 class="side-menu"
                 router
             >
-                <el-menu-item index="/">
-                    <AppIcon name="overview" />
-                    <template #title>运营概览</template>
-                </el-menu-item>
-                <el-sub-menu index="tenants">
-                    <template #title>
-                        <AppIcon name="wms" />
-                        <span>租户管理</span>
-                    </template>
-                    <el-menu-item index="/platform/tenants">租户列表</el-menu-item>
-                    <el-menu-item index="/tenants/onboarding">开通审核</el-menu-item>
-                </el-sub-menu>
-                <el-sub-menu index="members">
-                    <template #title>
-                        <AppIcon name="user" />
-                        <span>平台成员</span>
-                    </template>
-                    <el-menu-item index="/members">成员列表</el-menu-item>
-                    <el-menu-item index="/invitations">邀请管理</el-menu-item>
-                </el-sub-menu>
-                <el-sub-menu index="rbac">
-                    <template #title>
-                        <AppIcon name="setting" />
-                        <span>角色权限</span>
-                    </template>
-                    <el-menu-item index="/roles">角色管理</el-menu-item>
-                    <el-menu-item index="/permissions">权限目录</el-menu-item>
-                    <el-menu-item index="/menus" disabled>菜单目录</el-menu-item>
-                </el-sub-menu>
-                <el-sub-menu index="product">
-                    <template #title>
-                        <AppIcon name="db" />
-                        <span>产品与套餐</span>
-                    </template>
-                    <el-menu-item index="/products" disabled>产品管理</el-menu-item>
-                    <el-menu-item index="/features" disabled>功能与配额</el-menu-item>
-                    <el-menu-item index="/plans" disabled>套餐版本</el-menu-item>
-                </el-sub-menu>
-                <el-sub-menu index="subscription">
-                    <template #title>
-                        <AppIcon name="dashboard" />
-                        <span>订阅管理</span>
-                    </template>
-                    <el-menu-item index="/subscriptions" disabled>订阅列表</el-menu-item>
-                    <el-menu-item index="/entitlements" disabled>权益调整</el-menu-item>
-                </el-sub-menu>
-                <el-sub-menu index="audit">
-                    <template #title>
-                        <AppIcon name="rfid" />
-                        <span>审计与系统</span>
-                    </template>
-                    <el-menu-item index="/audit" disabled>审计日志</el-menu-item>
-                    <el-menu-item index="/dictionaries">数据字典</el-menu-item>
-                    <el-menu-item index="/parameters" disabled>系统参数</el-menu-item>
-                </el-sub-menu>
+                <MenuTree v-for="node in auth.menuTree" :key="node.id" :node="node" />
             </el-menu>
             <router-link
                 to="/settings"
@@ -158,12 +104,13 @@
 <script>
 import { ElMessage } from 'element-plus';
 import AppIcon from '@/components/AppIcon.vue';
+import MenuTree from '@/components/MenuTree.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { preferences, savePreferences } from '@/utils/preferences.js';
 
 export default {
     name: 'AppLayout',
-    components: { AppIcon },
+    components: { AppIcon, MenuTree },
     data() {
         return {
             auth: useAuthStore(),

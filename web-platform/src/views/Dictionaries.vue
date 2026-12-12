@@ -63,6 +63,17 @@
                             </template>
                         </el-table-column>
                     </el-table>
+            <div class="list-footer">
+                <el-pagination
+                    background
+                    layout="total, prev, pager, next"
+                    :total="Number(total)"
+                    :page-size="limit"
+                    :current-page="page"
+                    @current-change="onPage"
+                />
+            </div>
+
                 </section>
             </div>
         </el-card>
@@ -108,6 +119,9 @@ export default {
         return {
             dictionaries: [],
             loading: false,
+            page: 1,
+            limit: 20,
+            total: 0,
             formVisible: false,
             formMode: 'create',
             saving: false,
@@ -118,13 +132,17 @@ export default {
     mounted() {
         this.load();
     },
+    watch: {
+        page() { this.load(); },
+    },
     methods: {
+        onPage(page) { this.page = page; },
         async load() {
             this.loading = true;
             try {
-                const response = await listDictionaries(true);
+                const response = await listDictionaries(true, { limit: this.limit, offset: (this.page - 1) * this.limit });
                 const result = response.data.data;
-                if (result.ok) this.dictionaries = result.dictionaries ?? [];
+                if (result.ok) { this.dictionaries = result.dictionaries ?? []; this.total = Number(result.total ?? 0); }
                 else ElMessage.error(result.error ?? '字典加载失败');
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '字典加载失败');
@@ -232,5 +250,10 @@ export default {
 .dict-code {
     font-size: 12px;
     color: #909399;
+}
+.list-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
 }
 </style>

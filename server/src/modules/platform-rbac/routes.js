@@ -12,6 +12,7 @@ import {
     memberCandidates,
     revokeInvitation,
 } from './member-repository.js';
+import { listMenus } from './menu-repository.js';
 import {
     changeMemberRole,
     createGlobalAccount,
@@ -38,6 +39,15 @@ const listQuerySchema = {
         limit: { type: 'integer', minimum: 1, maximum: 100 },
         offset: { type: 'integer', minimum: 0 },
         status: { type: 'string', enum: ['pending', 'active', 'suspended', 'removed'] },
+    },
+};
+
+const pageQuerySchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+        offset: { type: 'integer', minimum: 0 },
     },
 };
 
@@ -103,10 +113,10 @@ export async function registerPlatformRbacRoutes(app) {
 
     app.get(
         '/api/platform/invitations',
-        { schema: { response: responseSchema } },
+        { schema: { querystring: pageQuerySchema, response: responseSchema } },
         async (request) => {
             const result = mapResult(
-                await listInvitations(app.pools.platform, requireTokenHash(request), request.id),
+                await listInvitations(app.pools.platform, requireTokenHash(request), request.id, request.query ?? {}),
             );
             return ok(result, request.id);
         },
@@ -403,11 +413,22 @@ export async function registerPlatformRbacRoutes(app) {
     );
 
     app.get(
-        '/api/platform/roles',
-        { schema: { response: responseSchema } },
+        '/api/platform/menus',
+        { schema: { querystring: pageQuerySchema, response: responseSchema } },
         async (request) => {
             const result = mapResult(
-                await listRoles(app.pools.platform, requireTokenHash(request), request.id),
+                await listMenus(app.pools.platform, requireTokenHash(request), request.id, request.query ?? {}),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.get(
+        '/api/platform/roles',
+        { schema: { querystring: pageQuerySchema, response: responseSchema } },
+        async (request) => {
+            const result = mapResult(
+                await listRoles(app.pools.platform, requireTokenHash(request), request.id, request.query ?? {}),
             );
             return ok(result, request.id);
         },
@@ -415,10 +436,10 @@ export async function registerPlatformRbacRoutes(app) {
 
     app.get(
         '/api/platform/permissions',
-        { schema: { response: responseSchema } },
+        { schema: { querystring: pageQuerySchema, response: responseSchema } },
         async (request) => {
             const result = mapResult(
-                await listPermissions(app.pools.platform, requireTokenHash(request), request.id),
+                await listPermissions(app.pools.platform, requireTokenHash(request), request.id, request.query ?? {}),
             );
             return ok(result, request.id);
         },

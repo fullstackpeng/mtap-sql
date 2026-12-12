@@ -43,7 +43,17 @@
                     <div class="empty-state">暂无权限</div>
                 </template>
             </el-table>
-        </el-card>
+                    <div class="list-footer">
+                <el-pagination
+                    background
+                    layout="total, prev, pager, next"
+                    :total="Number(total)"
+                    :page-size="limit"
+                    :current-page="page"
+                    @current-change="onPage"
+                />
+            </div>
+</el-card>
     </div>
 </template>
 
@@ -57,18 +67,25 @@ export default {
         return {
             permissions: [],
             loading: false,
+            page: 1,
+            limit: 20,
+            total: 0,
         };
     },
     mounted() {
         this.load();
     },
+    watch: {
+        page() { this.load(); },
+    },
     methods: {
+        onPage(page) { this.page = page; },
         async load() {
             this.loading = true;
             try {
-                const response = await listPermissions();
+                const response = await listPermissions({ limit: this.limit, offset: (this.page - 1) * this.limit });
                 const result = response.data.data;
-                if (result.ok) this.permissions = result.permissions ?? [];
+                if (result.ok) { this.permissions = result.permissions ?? []; this.total = Number(result.total ?? 0); }
                 else ElMessage.error(result.error ?? '加载失败');
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '加载失败');
@@ -94,5 +111,10 @@ export default {
     padding: 40px 0;
     color: #a8abb2;
     text-align: center;
+}
+.list-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
 }
 </style>

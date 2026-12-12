@@ -1,7 +1,9 @@
-export async function listDictionaries(pool, accessTokenHash, requestId, includeDisabled) {
+export async function listDictionaries(pool, accessTokenHash, requestId, includeDisabled, params = {}) {
     const { rows } = await pool.query(
-        'SELECT api_platform.list_dictionaries($1::bytea, $2::uuid, $3::boolean) AS result',
-        [accessTokenHash, requestId, includeDisabled],
+        `SELECT api_platform.list_dictionaries(
+            $1::bytea, $2::uuid, $3::boolean, $4::integer, $5::integer
+         ) AS result`,
+        [accessTokenHash, requestId, includeDisabled, params.limit ?? 20, params.offset ?? 0],
     );
     return rows[0]?.result ?? { ok: false, error: 'INTERNAL_ERROR' };
 }

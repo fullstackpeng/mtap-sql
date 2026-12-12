@@ -2,6 +2,7 @@ import { ElMessage } from 'element-plus';
 import { createRouter, createWebHistory } from 'vue-router';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import AuditLog from '@/views/AuditLog.vue';
 import Dictionaries from '@/views/Dictionaries.vue';
 import Forbidden from '@/views/Forbidden.vue';
 import Home from '@/views/Home.vue';
@@ -9,10 +10,12 @@ import Login from '@/views/Login.vue';
 import NotFound from '@/views/NotFound.vue';
 import InvitationList from '@/views/InvitationList.vue';
 import MemberList from '@/views/MemberList.vue';
+import MenuList from '@/views/MenuList.vue';
 import PermissionList from '@/views/PermissionList.vue';
 import Profile from '@/views/Profile.vue';
 import RoleList from '@/views/RoleList.vue';
 import TenantOnboarding from '@/views/TenantOnboarding.vue';
+import SecurityEvents from '@/views/SecurityEvents.vue';
 import Settings from '@/views/Settings.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { hasSessionFlag } from '@/utils/session-flag.js';
@@ -49,9 +52,12 @@ const router = createRouter({
                 { path: 'invitations', name: 'invitations', component: InvitationList, meta: { title: '邀请管理' } },
                 { path: 'roles', name: 'roles', component: RoleList, meta: { title: '角色列表' } },
                 { path: 'permissions', name: 'permissions', component: PermissionList, meta: { title: '权限目录' } },
+                { path: 'menus', name: 'menus', component: MenuList, meta: { title: '菜单目录' } },
                 { path: 'profile', name: 'profile', component: Profile, meta: { title: '个人资料' } },
                 { path: 'settings', name: 'settings', component: Settings, meta: { title: '系统设置' } },
                 { path: 'dictionaries', name: 'dictionaries', component: Dictionaries, meta: { title: '数据字典' } },
+                { path: 'audit', name: 'audit', component: AuditLog, meta: { title: '审计日志' } },
+                { path: 'audit/security', name: 'audit-security', component: SecurityEvents, meta: { title: '安全事件' } },
                 { path: '403', name: 'forbidden', component: Forbidden },
                 { path: '404', name: 'not-found', component: NotFound },
             ],

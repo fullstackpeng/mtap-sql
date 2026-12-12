@@ -60,11 +60,24 @@ function requireTokenHash(request) {
 export async function registerSystemRoutes(app) {
     app.get(
         '/api/platform/dictionaries',
-        { schema: { response: responseSchema } },
+        {
+            schema: {
+                querystring: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        include_disabled: { type: 'string', enum: ['true', 'false'] },
+                        limit: { type: 'integer', minimum: 1, maximum: 100 },
+                        offset: { type: 'integer', minimum: 0 },
+                    },
+                },
+                response: responseSchema,
+            },
+        },
         async (request) => {
             const includeDisabled = String(request.query?.include_disabled ?? '') === 'true';
             const result = mapResult(
-                await listDictionaries(app.pools.platform, requireTokenHash(request), request.id, includeDisabled),
+                await listDictionaries(app.pools.platform, requireTokenHash(request), request.id, includeDisabled, request.query ?? {}),
             );
             return ok(result, request.id);
         },

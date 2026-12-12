@@ -297,7 +297,9 @@ GRANT EXECUTE ON FUNCTION api_platform.revoke_invitation(BYTEA, UUID, BIGINT) TO
 
 CREATE OR REPLACE FUNCTION api_platform.list_invitations(
     p_access_token_hash BYTEA,
-    p_request_id        UUID
+    p_request_id        UUID,
+    p_limit             INTEGER DEFAULT 20,
+    p_offset            INTEGER DEFAULT 0
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -307,8 +309,12 @@ AS $function$
 DECLARE
     v_auth  JSONB;
     v_items JSONB;
+    v_total BIGINT;
 BEGIN
     v_auth := api_platform.require_member_permission(p_access_token_hash, p_request_id, 'platform:member:list');
+    IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100 OR p_offset IS NULL OR p_offset < 0 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'INVALID_ARGUMENT');
+    END IF;
     IF NOT (v_auth->>'ok')::BOOLEAN THEN
         RETURN v_auth;
     END IF;
@@ -323,12 +329,17 @@ BEGIN
             'created_at', to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) ORDER BY i.id DESC
     ), '[]'::JSONB) INTO v_items
-    FROM platform.invitations AS i
+    FROM (
+        SELECT i0.* FROM platform.invitations AS i0
+        ORDER BY i0.id DESC LIMIT p_limit OFFSET p_offset
+    ) AS i
     JOIN auth.users AS u ON u.id = i.target_user_id;
 
-    RETURN jsonb_build_object('ok', true, 'items', v_items);
+    SELECT count(*) INTO v_total FROM platform.invitations;
+    RETURN jsonb_build_object('ok', true, 'items', v_items, 'total', v_total::TEXT,
+                              'limit', p_limit, 'offset', p_offset);
 END
 $function$;
-ALTER FUNCTION api_platform.list_invitations(BYTEA, UUID) OWNER TO platform_executor;
-REVOKE ALL ON FUNCTION api_platform.list_invitations(BYTEA, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api_platform.list_invitations(BYTEA, UUID) TO platform_api;
+ALTER FUNCTION api_platform.list_invitations(BYTEA, UUID, INTEGER, INTEGER) OWNER TO platform_executor;
+REVOKE ALL ON FUNCTION api_platform.list_invitations(BYTEA, UUID, INTEGER, INTEGER) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api_platform.list_invitations(BYTEA, UUID, INTEGER, INTEGER) TO platform_api;

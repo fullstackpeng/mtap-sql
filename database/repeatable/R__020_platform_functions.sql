@@ -44,7 +44,23 @@ BEGIN
             'user_id', v_member.user_id::TEXT,
             'status', v_member.status
         ),
-        'permissions', v_permissions
+        'permissions', v_permissions,
+        'menu', (
+            SELECT COALESCE(jsonb_agg(m.component_key), '[]'::JSONB)
+            FROM platform.menus AS m
+            WHERE m.kind = 'page' AND m.is_enabled AND m.is_visible
+              AND EXISTS (
+                  SELECT 1
+                  FROM platform.member_roles AS mr
+                  JOIN platform.roles AS r
+                      ON r.id = mr.role_id AND r.is_enabled AND r.deleted_at IS NULL
+                  JOIN platform.role_permissions AS rp ON rp.role_id = r.id
+                  JOIN platform.permissions AS p
+                      ON p.id = rp.permission_id AND p.is_enabled
+                  WHERE mr.member_id = v_member.id AND p.id = m.permission_id
+              )
+        ),
+        'menu_tree', api_platform.menu_tree_for_member(v_member.id)
     );
 END
 $function$;

@@ -55,7 +55,9 @@ GRANT EXECUTE ON FUNCTION api_platform.require_dictionary_permission(BYTEA, UUID
 CREATE OR REPLACE FUNCTION api_platform.list_dictionaries(
     p_access_token_hash BYTEA,
     p_request_id        UUID,
-    p_include_disabled  BOOLEAN DEFAULT false
+    p_include_disabled  BOOLEAN DEFAULT false,
+    p_limit             INTEGER DEFAULT 20,
+    p_offset            INTEGER DEFAULT 0
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -96,15 +98,19 @@ BEGIN
             )
         ) ORDER BY d.id
     ), '[]'::JSONB) INTO v_items
-    FROM system.dictionaries AS d
-    WHERE COALESCE(p_include_disabled, false) OR d.is_enabled;
+    FROM (
+        SELECT d0.* FROM system.dictionaries AS d0
+        WHERE COALESCE(p_include_disabled, false) OR d0.is_enabled
+        ORDER BY d0.id LIMIT p_limit OFFSET p_offset
+    ) AS d;
 
-    RETURN jsonb_build_object('ok', true, 'dictionaries', v_items);
+    RETURN jsonb_build_object('ok', true, 'dictionaries', v_items,
+                              'limit', p_limit, 'offset', p_offset);
 END
 $function$;
-ALTER FUNCTION api_platform.list_dictionaries(BYTEA, UUID, BOOLEAN) OWNER TO platform_executor;
-REVOKE ALL ON FUNCTION api_platform.list_dictionaries(BYTEA, UUID, BOOLEAN) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api_platform.list_dictionaries(BYTEA, UUID, BOOLEAN) TO platform_api;
+ALTER FUNCTION api_platform.list_dictionaries(BYTEA, UUID, BOOLEAN, INTEGER, INTEGER) OWNER TO platform_executor;
+REVOKE ALL ON FUNCTION api_platform.list_dictionaries(BYTEA, UUID, BOOLEAN, INTEGER, INTEGER) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api_platform.list_dictionaries(BYTEA, UUID, BOOLEAN, INTEGER, INTEGER) TO platform_api;
 
 
 CREATE OR REPLACE FUNCTION api_platform.dictionary_items(

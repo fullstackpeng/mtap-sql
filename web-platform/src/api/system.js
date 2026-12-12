@@ -1,7 +1,7 @@
 import { http } from '@/utils/http';
 
-export function listDictionaries(includeDisabled = false) {
-    return http.get('/platform/dictionaries', { params: { include_disabled: includeDisabled } });
+export function listDictionaries(includeDisabled = false, params = {}) {
+    return http.get('/platform/dictionaries', { params: { include_disabled: includeDisabled, ...params } });
 }
 
 export function dictionaryItems(code) {

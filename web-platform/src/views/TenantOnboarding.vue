@@ -58,7 +58,14 @@
                 </template>
             </el-table>
             <div class="footer">
-                <span>共 {{ items.length }} 项待开通</span>
+                <el-pagination
+                    background
+                    layout="total, prev, pager, next"
+                    :total="Number(total)"
+                    :page-size="limit"
+                    :current-page="page"
+                    @current-change="onPage"
+                />
             </div>
         </el-card>
     </div>
@@ -75,23 +82,39 @@ export default {
         return {
             items: [],
             loading: false,
+            page: 1,
+            limit: 20,
+            total: 0,
         };
     },
     mounted() {
         this.load();
     },
+    watch: {
+        page() {
+            this.load();
+        },
+    },
     methods: {
         formatDateTime,
+        onPage(page) {
+            this.page = page;
+        },
         async load() {
             this.loading = true;
             try {
-                const response = await listTenants({ status: 'pending', limit: 100 });
+                const response = await listTenants({
+                    status: 'pending',
+                    limit: this.limit,
+                    offset: (this.page - 1) * this.limit,
+                });
                 const result = response.data.data;
                 if (!result.ok) {
                     ElMessage.error(result.error ?? '加载失败');
                     return;
                 }
                 const items = result.items ?? [];
+                this.total = Number(result.total ?? 0);
                 this.items = items.map((item) => ({ ...item, checks: null }));
                 await Promise.all(this.items.map((item) => this.loadCheck(item)));
             } catch (error) {
