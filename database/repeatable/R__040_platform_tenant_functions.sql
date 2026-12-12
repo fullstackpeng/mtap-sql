@@ -82,7 +82,8 @@ BEGIN
                    'name', t.name,
                    'status', t.status,
                    'owner_member_id', t.owner_member_id::TEXT,
-                   'created_at', to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                   'owner_name', api_platform.tenant_owner_name(t.owner_member_id, t.id),
+                    'created_at', to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                ) ORDER BY t.id
            ), '[]'::JSONB),
            max(t.id)

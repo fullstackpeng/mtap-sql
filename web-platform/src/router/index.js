@@ -1,13 +1,17 @@
+import { ElMessage } from 'element-plus';
 import { createRouter, createWebHistory } from 'vue-router';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import Dictionaries from '@/views/Dictionaries.vue';
 import Forbidden from '@/views/Forbidden.vue';
 import Home from '@/views/Home.vue';
 import Login from '@/views/Login.vue';
 import NotFound from '@/views/NotFound.vue';
 import Profile from '@/views/Profile.vue';
+import TenantOnboarding from '@/views/TenantOnboarding.vue';
 import Settings from '@/views/Settings.vue';
 import { useAuthStore } from '@/stores/auth.js';
+import { hasSessionFlag } from '@/utils/session-flag.js';
 import { resolveView, viewKeys, viewMeta } from './viewMap.js';
 
 // 静态注册白名单视图，使刷新深层 URL 时首次路由匹配就能命中。
@@ -36,8 +40,10 @@ const router = createRouter({
             children: [
                 { path: '', name: 'home', component: Home, meta: { title: '运营概览' } },
                 ...viewRoutes,
+                { path: 'tenants/onboarding', name: 'onboarding', component: TenantOnboarding, meta: { title: '开通审核' } },
                 { path: 'profile', name: 'profile', component: Profile, meta: { title: '个人资料' } },
                 { path: 'settings', name: 'settings', component: Settings, meta: { title: '系统设置' } },
+                { path: 'dictionaries', name: 'dictionaries', component: Dictionaries, meta: { title: '数据字典' } },
                 { path: '403', name: 'forbidden', component: Forbidden },
                 { path: '404', name: 'not-found', component: NotFound },
             ],
@@ -53,9 +59,17 @@ router.beforeEach(async (to) => {
         return auth.accessToken ? { name: 'home' } : true;
     }
 
+    const hadSession = hasSessionFlag();
+
     if (!auth.accessToken) {
         const restored = await auth.silentRefresh();
-        if (!restored) return { name: 'login' };
+        if (!restored) {
+            if (hadSession) {
+                ElMessage.warning('登录已过期，请重新登录');
+                auth.clear();
+            }
+            return { name: 'login' };
+        }
     }
 
     if (!auth.user) {
@@ -63,6 +77,7 @@ router.beforeEach(async (to) => {
             await auth.fetchMe();
         } catch {
             auth.clear();
+            ElMessage.warning('登录已过期，请重新登录');
             return { name: 'login' };
         }
     }

@@ -297,8 +297,14 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'error', 'SESSION_INVALID');
     END IF;
 
+    -- 刷新代表会话处于活动状态，按受众续期空闲截止时间，但不得超过会话绝对期限。
     UPDATE auth.sessions
-    SET access_token_hash = p_new_access_hash, last_seen_at = v_now
+    SET access_token_hash = p_new_access_hash,
+        last_seen_at = v_now,
+        idle_expires_at = least(
+            expires_at,
+            v_now + CASE WHEN audience = 'platform' THEN interval '30 minutes' ELSE interval '7 days' END
+        )
     WHERE id = v_state.id;
 
     UPDATE auth.refresh_tokens

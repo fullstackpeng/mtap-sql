@@ -10,6 +10,7 @@ import { registerAuthRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { registerPlatformRoutes } from './modules/platform/routes.js';
 import { registerTenantRoutes } from './modules/tenant/routes.js';
+import { registerSystemRoutes } from './modules/system/routes.js';
 
 export async function buildApp({ config, pools, logger } = {}) {
     const resolvedConfig = config ?? loadConfig();
@@ -52,6 +53,7 @@ export async function buildApp({ config, pools, logger } = {}) {
     await registerAuthRoutes(app, authService);
     await registerPlatformRoutes(app);
     await registerTenantRoutes(app);
+    await registerSystemRoutes(app);
 
     return app;
 }

@@ -22,6 +22,7 @@
 
         <div class="table-card">
             <el-table
+                ref="table"
                 :data="items"
                 :row-key="rowKey"
                 v-loading="loading"
@@ -95,6 +96,9 @@ export default {
     methods: {
         onSelectionChange(rows) {
             this.$emit('update:selected', rows);
+        },
+        clearSelection() {
+            this.$refs.table?.clearSelection();
         },
     },
 };

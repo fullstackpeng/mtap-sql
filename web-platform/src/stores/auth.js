@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { getCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth';
 import { getMe } from '@/api/platform';
 import { refreshHttp } from '@/utils/http';
+import { clearSessionFlag, markSession } from '@/utils/session-flag.js';
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -22,6 +23,7 @@ export const useAuthStore = defineStore('auth', {
         applyTokens(data) {
             this.accessToken = data?.access_token ?? null;
             this.expiresAt = data?.expires_at ?? null;
+            if (this.accessToken) markSession();
         },
 
         async silentRefresh() {
@@ -62,6 +64,7 @@ export const useAuthStore = defineStore('auth', {
         },
 
         clear() {
+            clearSessionFlag();
             this.accessToken = null;
             this.expiresAt = null;
             this.user = null;

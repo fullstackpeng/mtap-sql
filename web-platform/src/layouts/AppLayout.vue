@@ -25,7 +25,7 @@
                         <span>租户管理</span>
                     </template>
                     <el-menu-item index="/platform/tenants">租户列表</el-menu-item>
-                    <el-menu-item index="/tenants/onboarding" disabled>开通审核</el-menu-item>
+                    <el-menu-item index="/tenants/onboarding">开通审核</el-menu-item>
                 </el-sub-menu>
                 <el-sub-menu index="members">
                     <template #title>
@@ -67,6 +67,7 @@
                         <span>审计与系统</span>
                     </template>
                     <el-menu-item index="/audit" disabled>审计日志</el-menu-item>
+                    <el-menu-item index="/dictionaries">数据字典</el-menu-item>
                     <el-menu-item index="/parameters" disabled>系统参数</el-menu-item>
                 </el-sub-menu>
             </el-menu>
