@@ -32,16 +32,16 @@
                         <AppIcon name="user" />
                         <span>平台成员</span>
                     </template>
-                    <el-menu-item index="/members" disabled>成员列表</el-menu-item>
-                    <el-menu-item index="/invitations" disabled>邀请管理</el-menu-item>
+                    <el-menu-item index="/members">成员列表</el-menu-item>
+                    <el-menu-item index="/invitations">邀请管理</el-menu-item>
                 </el-sub-menu>
                 <el-sub-menu index="rbac">
                     <template #title>
                         <AppIcon name="setting" />
                         <span>角色权限</span>
                     </template>
-                    <el-menu-item index="/roles" disabled>角色管理</el-menu-item>
-                    <el-menu-item index="/permissions" disabled>权限目录</el-menu-item>
+                    <el-menu-item index="/roles">角色管理</el-menu-item>
+                    <el-menu-item index="/permissions">权限目录</el-menu-item>
                     <el-menu-item index="/menus" disabled>菜单目录</el-menu-item>
                 </el-sub-menu>
                 <el-sub-menu index="product">

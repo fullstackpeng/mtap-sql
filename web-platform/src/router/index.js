@@ -7,7 +7,11 @@ import Forbidden from '@/views/Forbidden.vue';
 import Home from '@/views/Home.vue';
 import Login from '@/views/Login.vue';
 import NotFound from '@/views/NotFound.vue';
+import InvitationList from '@/views/InvitationList.vue';
+import MemberList from '@/views/MemberList.vue';
+import PermissionList from '@/views/PermissionList.vue';
 import Profile from '@/views/Profile.vue';
+import RoleList from '@/views/RoleList.vue';
 import TenantOnboarding from '@/views/TenantOnboarding.vue';
 import Settings from '@/views/Settings.vue';
 import { useAuthStore } from '@/stores/auth.js';
@@ -41,6 +45,10 @@ const router = createRouter({
                 { path: '', name: 'home', component: Home, meta: { title: '运营概览' } },
                 ...viewRoutes,
                 { path: 'tenants/onboarding', name: 'onboarding', component: TenantOnboarding, meta: { title: '开通审核' } },
+                { path: 'members', name: 'members', component: MemberList, meta: { title: '成员列表' } },
+                { path: 'invitations', name: 'invitations', component: InvitationList, meta: { title: '邀请管理' } },
+                { path: 'roles', name: 'roles', component: RoleList, meta: { title: '角色列表' } },
+                { path: 'permissions', name: 'permissions', component: PermissionList, meta: { title: '权限目录' } },
                 { path: 'profile', name: 'profile', component: Profile, meta: { title: '个人资料' } },
                 { path: 'settings', name: 'settings', component: Settings, meta: { title: '系统设置' } },
                 { path: 'dictionaries', name: 'dictionaries', component: Dictionaries, meta: { title: '数据字典' } },
