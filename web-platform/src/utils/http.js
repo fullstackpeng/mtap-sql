@@ -2,7 +2,7 @@ import axios from 'axios';
 
 let getToken = () => null;
 let onRefreshed = () => {};
-let onLogout = () => {};
+let onExpired = () => {};
 
 export const http = axios.create({ baseURL: '/api', timeout: 15000 });
 export const refreshHttp = axios.create({
@@ -11,10 +11,10 @@ export const refreshHttp = axios.create({
     withCredentials: true,
 });
 
-export function attachAuth(tokenGetter, refreshedHandler, logoutHandler) {
+export function attachAuth(tokenGetter, refreshedHandler, expiredHandler) {
     getToken = tokenGetter;
     onRefreshed = refreshedHandler;
-    onLogout = logoutHandler;
+    onExpired = expiredHandler;
 }
 
 http.interceptors.request.use((config) => {
@@ -26,6 +26,22 @@ http.interceptors.request.use((config) => {
 });
 
 let refreshing = null;
+
+// 跨请求 single-flight：同一时刻只发一次刷新，失败时通知外层提示并清理会话。
+export function refreshSession() {
+    if (!refreshing) {
+        refreshing = refreshHttp
+            .post('/auth/refresh')
+            .then((response) => {
+                onRefreshed(response.data.data);
+                return response;
+            })
+            .finally(() => {
+                refreshing = null;
+            });
+    }
+    return refreshing;
+}
 
 http.interceptors.response.use(
     (response) => response,
@@ -41,22 +57,10 @@ http.interceptors.response.use(
         }
 
         config._retry = true;
-        if (!refreshing) {
-            refreshing = refreshHttp
-                .post('/auth/refresh')
-                .then((response) => {
-                    onRefreshed(response.data.data);
-                    return response;
-                })
-                .finally(() => {
-                    refreshing = null;
-                });
-        }
-
         try {
-            await refreshing;
+            await refreshSession();
         } catch (refreshError) {
-            onLogout();
+            onExpired();
             return Promise.reject(refreshError);
         }
 

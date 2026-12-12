@@ -1,0 +1,88 @@
+/* 平台端自定义暗色样式，Element Plus 组件暗色变量由 theme-chalk/dark/css-vars.css 提供 */
+html.dark {
+    --app-bg: #141414;
+    --app-border: #303133;
+    --app-text: #e5eaf3;
+    --app-text-secondary: #a3a6ad;
+}
+
+html.dark body {
+    background: var(--app-bg);
+    color: var(--app-text);
+}
+
+html.dark .app-shell {
+    background: var(--app-bg);
+}
+
+html.dark .app-aside,
+html.dark .app-header,
+html.dark .tab-bar,
+html.dark .side-menu,
+html.dark .stat-card,
+html.dark .panel,
+html.dark .filter-card,
+html.dark .table-card,
+html.dark .profile-card,
+html.dark .settings-card {
+    background: #1d1e1f;
+    color: var(--app-text);
+}
+
+html.dark .brand,
+html.dark .aside-foot,
+html.dark .app-header,
+html.dark .tab-bar {
+    border-color: var(--app-border);
+}
+
+html.dark .page-title,
+html.dark .stat-label,
+html.dark .stat-value,
+html.dark .panel-title,
+html.dark .card-title,
+html.dark .row-title,
+html.dark .display-name,
+html.dark .section-title,
+html.dark .setting-row,
+html.dark .profile-desc,
+html.dark .session-desc {
+    color: var(--app-text);
+}
+
+html.dark .page-description,
+html.dark .stat-foot,
+html.dark .panel-sub,
+html.dark .sub,
+html.dark .row-sub,
+html.dark .selection-info,
+html.dark .empty-state {
+    color: var(--app-text-secondary);
+}
+
+html.dark .side-menu .el-menu-item.is-active {
+    background: #24365c !important;
+}
+
+html.dark .aside-foot:hover {
+    background: #262728;
+}
+
+html.dark .tenant-chip {
+    background: #24365c;
+    border-color: #3a537f;
+}
+
+html.dark .search-chip {
+    background: #262728;
+}
+
+html.dark .search-chip kbd {
+    background: #1d1e1f;
+}
+
+html.dark .el-descriptions,
+html.dark .el-table {
+    --el-table-bg-color: #1d1e1f;
+    --el-table-tr-bg-color: #1d1e1f;
+}

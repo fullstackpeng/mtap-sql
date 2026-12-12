@@ -6,6 +6,7 @@ import { refreshHttp } from '@/utils/http';
 export const useAuthStore = defineStore('auth', {
     state: () => ({
         accessToken: null,
+        expiresAt: null,
         user: null,
         permissions: [],
         menu: [],
@@ -20,6 +21,7 @@ export const useAuthStore = defineStore('auth', {
     actions: {
         applyTokens(data) {
             this.accessToken = data?.access_token ?? null;
+            this.expiresAt = data?.expires_at ?? null;
         },
 
         async silentRefresh() {
@@ -61,6 +63,7 @@ export const useAuthStore = defineStore('auth', {
 
         clear() {
             this.accessToken = null;
+            this.expiresAt = null;
             this.user = null;
             this.permissions = [];
             this.menu = [];

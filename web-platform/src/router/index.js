@@ -5,8 +5,19 @@ import Forbidden from '@/views/Forbidden.vue';
 import Home from '@/views/Home.vue';
 import Login from '@/views/Login.vue';
 import NotFound from '@/views/NotFound.vue';
+import Profile from '@/views/Profile.vue';
+import Settings from '@/views/Settings.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { resolveView, viewKeys, viewMeta } from './viewMap.js';
+
+// 静态注册白名单视图，使刷新深层 URL 时首次路由匹配就能命中。
+// 菜单只负责展示入口，实际访问仍由下面的 permission 守卫与服务端 RBAC 控制。
+const viewRoutes = viewKeys.map((key) => ({
+    path: key.replace('.', '/'),
+    name: key,
+    component: resolveView(key),
+    meta: { title: viewMeta[key] ?? key, permission: key },
+}));
 
 const router = createRouter({
     history: createWebHistory(),
@@ -24,6 +35,9 @@ const router = createRouter({
             name: 'app',
             children: [
                 { path: '', name: 'home', component: Home, meta: { title: '运营概览' } },
+                ...viewRoutes,
+                { path: 'profile', name: 'profile', component: Profile, meta: { title: '个人资料' } },
+                { path: 'settings', name: 'settings', component: Settings, meta: { title: '系统设置' } },
                 { path: '403', name: 'forbidden', component: Forbidden },
                 { path: '404', name: 'not-found', component: NotFound },
             ],
@@ -31,20 +45,6 @@ const router = createRouter({
         { path: '/:pathMatch(.*)*', redirect: '/404' },
     ],
 });
-
-export function syncDynamicRoutes(keys) {
-    for (const key of keys ?? []) {
-        if (!viewKeys.includes(key) || router.hasRoute(key)) continue;
-        const component = resolveView(key);
-        if (!component) continue;
-        router.addRoute('app', {
-            path: key.replace('.', '/'),
-            name: key,
-            component,
-            meta: { title: viewMeta[key] ?? key, permission: key },
-        });
-    }
-}
 
 router.beforeEach(async (to) => {
     const auth = useAuthStore();
@@ -67,7 +67,10 @@ router.beforeEach(async (to) => {
         }
     }
 
-    syncDynamicRoutes(auth.menu);
+    if (to.meta.permission && !auth.menu.includes(to.meta.permission)) {
+        return { name: 'forbidden' };
+    }
+
     return true;
 });
 

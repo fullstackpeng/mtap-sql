@@ -75,6 +75,7 @@ import { ElMessage } from 'element-plus';
 import DataTablePage from '@/components/DataTablePage.vue';
 import { listTenants } from '@/api/platform.js';
 import { formatDateTime } from '@/utils/format.js';
+import { preferences, savePreferences } from '@/utils/preferences.js';
 
 const statusMap = {
     pending: { text: '待开通', type: 'warning' },
@@ -93,7 +94,7 @@ export default {
             loading: false,
             total: 0,
             page: 1,
-            pageSize: 20,
+            pageSize: preferences.pageSize,
             filters: { keyword: '', status: '' },
             detailVisible: false,
             current: null,
@@ -144,6 +145,8 @@ export default {
         },
         onSizeChange(pageSize) {
             this.pageSize = pageSize;
+            preferences.pageSize = pageSize;
+            savePreferences();
             this.page = 1;
             this.load();
         },

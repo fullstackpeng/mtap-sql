@@ -1,14 +1,17 @@
 <template>
     <el-container class="app-shell">
-        <el-aside :width="collapsed ? '64px' : '240px'" class="app-aside">
-            <div class="brand">
-                <AppIcon name="overview" />
+        <el-aside
+            :width="collapsed ? '64px' : '240px'"
+            class="app-aside"
+            :class="{ 'is-collapsed': collapsed }"
+        >
+            <div class="brand" :title="collapsed ? '平台管理系统' : ''">
+                <AppIcon name="overview" class="brand-icon" />
                 <span v-if="!collapsed">平台管理系统</span>
             </div>
             <el-menu
                 :default-active="$route.path"
                 :collapse="collapsed"
-                :collapse-transition="false"
                 class="side-menu"
                 router
             >
@@ -67,17 +70,27 @@
                     <el-menu-item index="/parameters" disabled>系统参数</el-menu-item>
                 </el-sub-menu>
             </el-menu>
-            <div class="aside-foot">
-                <AppIcon name="setting" />
+            <router-link
+                to="/settings"
+                class="aside-foot"
+                :title="collapsed ? '系统设置' : ''"
+            >
+                <AppIcon name="setting" class="aside-foot-icon" />
                 <span v-if="!collapsed">系统设置</span>
-            </div>
+            </router-link>
         </el-aside>
 
         <el-container class="content-shell">
             <el-header class="app-header">
                 <div class="header-left">
-                    <el-button text class="icon-button" @click="collapsed = !collapsed">
-                        <AppIcon name="menu" />
+                    <el-button
+                        text
+                        class="icon-button collapse-toggle"
+                        :title="collapsed ? '展开菜单' : '收起菜单'"
+                        :aria-label="collapsed ? '展开菜单' : '收起菜单'"
+                        @click="collapsed = !collapsed"
+                    >
+                        <AppIcon :name="collapsed ? 'menuUnfold' : 'menuFold'" class="toggle-icon" />
                     </el-button>
                     <el-breadcrumb separator="/">
                         <el-breadcrumb-item>概览</el-breadcrumb-item>
@@ -91,11 +104,44 @@
                         <span>搜索</span>
                         <kbd>Ctrl K</kbd>
                     </div>
-                    <el-button text class="icon-button" @click="notReady('系统设置')"><AppIcon name="setting" /></el-button>
-                    <el-button text class="icon-button" @click="notReady('主题切换')"><AppIcon name="moon" /></el-button>
-                    <el-button text class="icon-button" @click="notReady('全屏')"><AppIcon name="fullscreen" /></el-button>
+                    <el-button text class="icon-button" title="系统设置" @click="$router.push({ name: 'settings' })">
+                        <AppIcon name="setting" />
+                    </el-button>
+                    <el-button
+                        text
+                        class="icon-button"
+                        :title="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
+                        @click="toggleTheme"
+                    >
+                        <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
+                    </el-button>
+                    <el-button
+                        text
+                        class="icon-button"
+                        :title="isFullscreen ? '退出全屏' : '全屏显示'"
+                        @click="toggleFullscreen"
+                    >
+                        <AppIcon :name="isFullscreen ? 'fullscreenExit' : 'fullscreen'" />
+                    </el-button>
                     <el-button text class="icon-button" @click="notReady('通知')"><AppIcon name="bell" /></el-button>
-                    <el-avatar :size="28" class="avatar" title="点击退出登录" @click="onLogout">{{ initial }}</el-avatar>
+                    <el-dropdown trigger="click" @command="onUserCommand">
+                        <el-avatar :size="28" class="avatar avatar-menu" :title="`${auth.user?.display_name ?? '账号'} 菜单`">
+                            {{ initial }}
+                        </el-avatar>
+                        <template #dropdown>
+                            <el-dropdown-menu>
+                                <el-dropdown-item command="profile">
+                                    <AppIcon name="user" class="dropdown-icon" /> 个人资料
+                                </el-dropdown-item>
+                                <el-dropdown-item command="settings">
+                                    <AppIcon name="setting" class="dropdown-icon" /> 系统设置
+                                </el-dropdown-item>
+                                <el-dropdown-item command="logout" divided>
+                                    <AppIcon name="menu" class="dropdown-icon" /> 退出登录
+                                </el-dropdown-item>
+                            </el-dropdown-menu>
+                        </template>
+                    </el-dropdown>
                 </div>
             </el-header>
             <el-main class="app-main">
@@ -112,6 +158,7 @@
 import { ElMessage } from 'element-plus';
 import AppIcon from '@/components/AppIcon.vue';
 import { useAuthStore } from '@/stores/auth.js';
+import { preferences, savePreferences } from '@/utils/preferences.js';
 
 export default {
     name: 'AppLayout',
@@ -119,17 +166,63 @@ export default {
     data() {
         return {
             auth: useAuthStore(),
-            collapsed: false,
+            isFullscreen: false,
         };
     },
     computed: {
         initial() {
             return (this.auth.user?.display_name ?? 'P').slice(0, 1);
         },
+        theme() {
+            return preferences.theme;
+        },
+        collapsed: {
+            get() {
+                return preferences.sidebarCollapsed;
+            },
+            set(value) {
+                preferences.sidebarCollapsed = value;
+                savePreferences();
+            },
+        },
+    },
+    mounted() {
+        document.addEventListener('fullscreenchange', this.onFullscreenChange);
+        this.onFullscreenChange();
+    },
+    beforeUnmount() {
+        document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     },
     methods: {
         notReady(name) {
             ElMessage.info(`${name}暂未实现`);
+        },
+        toggleTheme() {
+            preferences.theme = preferences.theme === 'dark' ? 'light' : 'dark';
+            savePreferences();
+        },
+        onFullscreenChange() {
+            this.isFullscreen = Boolean(document.fullscreenElement);
+        },
+        async toggleFullscreen() {
+            try {
+                if (document.fullscreenElement) {
+                    await document.exitFullscreen();
+                } else {
+                    await document.documentElement.requestFullscreen();
+                }
+            } catch {
+                ElMessage.warning('浏览器不支持或未允许全屏');
+            }
+        },
+        onUserCommand(command) {
+            if (command === 'profile') {
+                this.$router.push({ name: 'profile' });
+            } else if (command === 'settings') {
+                this.$router.push({ name: 'settings' });
+            } else if (command === 'logout') {
+                this.onLogout();
+            }
         },
         async onLogout() {
             await this.auth.logout();
@@ -147,12 +240,14 @@ export default {
 .app-aside {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     background: #ffffff;
     border-right: 1px solid var(--app-border);
-    transition: width 0.2s;
+    transition: width 0.25s ease;
 }
 .brand {
     height: 56px;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -163,24 +258,62 @@ export default {
     border-bottom: 1px solid var(--app-border);
     white-space: nowrap;
 }
+.brand-icon {
+    width: 22px;
+    height: 22px;
+    flex: none;
+}
 .side-menu {
     flex: 1;
+    width: 100%;
     border-right: none;
-    padding: 8px;
+    padding: 8px 0;
+    overflow-x: hidden;
+}
+.side-menu.el-menu--collapse {
+    width: 100%;
 }
 .side-menu :deep(.el-menu-item),
 .side-menu :deep(.el-sub-menu__title) {
     height: 44px;
     line-height: 44px;
+    margin: 0 8px 4px;
     border-radius: 8px;
-    margin-bottom: 4px;
 }
 .side-menu :deep(.el-menu-item.is-active) {
     background: #eaf2ff;
     font-weight: 600;
 }
+.side-menu :deep(.app-icon) {
+    flex: none;
+    transition: width 0.25s ease, height 0.25s ease, transform 0.25s ease;
+}
+.app-aside.is-collapsed .brand,
+.app-aside.is-collapsed .aside-foot {
+    justify-content: center;
+    padding: 0;
+}
+.app-aside.is-collapsed .brand-icon,
+.app-aside.is-collapsed .aside-foot-icon,
+.app-aside.is-collapsed .side-menu :deep(.app-icon) {
+    width: 24px;
+    height: 24px;
+}
+/* Element Plus 会给 el-menu-item 的图标套一层 tooltip trigger，图标在该层内偏右 4.5px，单独校正以对齐其余图标 */
+.app-aside.is-collapsed .side-menu :deep(.el-menu-tooltip__trigger .app-icon) {
+    transform: translateX(-4.5px);
+}
+.app-aside.is-collapsed .side-menu :deep(.el-menu-item),
+.app-aside.is-collapsed .side-menu :deep(.el-sub-menu__title) {
+    height: 48px;
+    line-height: 48px;
+    margin: 0 4px 6px;
+    padding: 0 !important;
+    justify-content: center;
+}
 .aside-foot {
     height: 48px;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -188,6 +321,11 @@ export default {
     color: #909399;
     border-top: 1px solid var(--app-border);
     white-space: nowrap;
+    cursor: pointer;
+}
+.aside-foot:hover {
+    color: var(--app-primary);
+    background: #f5f8ff;
 }
 .content-shell {
     min-width: 0;
@@ -210,6 +348,13 @@ export default {
 .icon-button {
     padding: 6px;
     color: #606266;
+}
+.collapse-toggle {
+    padding: 8px;
+}
+.toggle-icon {
+    width: 20px;
+    height: 20px;
 }
 .tenant-chip,
 .search-chip {
@@ -245,6 +390,15 @@ export default {
     background: linear-gradient(135deg, #409eff, #7b5cff);
     color: #ffffff;
     font-size: 12px;
+}
+.avatar-menu {
+    cursor: pointer;
+}
+.dropdown-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: -3px;
 }
 .app-main {
     padding: 16px 20px 32px;
