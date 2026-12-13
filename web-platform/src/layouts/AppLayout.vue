@@ -91,13 +91,14 @@
                     </el-dropdown>
                 </div>
             </el-header>
+            <div class="tab-bar">
+                <span class="tab active"><AppIcon name="db" /> {{ $route.meta.title ?? '工作台' }}</span>
+            </div>
             <el-main class="app-main">
-                <div class="tab-bar">
-                    <span class="tab active"><AppIcon name="db" /> {{ $route.meta.title ?? '工作台' }}</span>
-                </div>
                 <router-view />
             </el-main>
         </el-container>
+        <ReauthDialog ref="reauthDialog" />
     </el-container>
 </template>
 
@@ -105,12 +106,13 @@
 import { ElMessage } from 'element-plus';
 import AppIcon from '@/components/AppIcon.vue';
 import MenuTree from '@/components/MenuTree.vue';
+import ReauthDialog from '@/components/ReauthDialog.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { preferences, savePreferences } from '@/utils/preferences.js';
 
 export default {
     name: 'AppLayout',
-    components: { AppIcon, MenuTree },
+    components: { AppIcon, MenuTree, ReauthDialog },
     data() {
         return {
             auth: useAuthStore(),
@@ -136,12 +138,17 @@ export default {
     },
     mounted() {
         document.addEventListener('fullscreenchange', this.onFullscreenChange);
+        window.addEventListener('auth:reauth-required', this.onReauthRequired);
         this.onFullscreenChange();
     },
     beforeUnmount() {
         document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+        window.removeEventListener('auth:reauth-required', this.onReauthRequired);
     },
     methods: {
+        onReauthRequired() {
+            this.$refs.reauthDialog?.open();
+        },
         notReady(name) {
             ElMessage.info(`${name}暂未实现`);
         },
@@ -182,12 +189,14 @@ export default {
 
 <style scoped>
 .app-shell {
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background: #f4f6fa;
 }
 .app-aside {
     display: flex;
     flex-direction: column;
+    height: 100vh;
     overflow: hidden;
     background: #ffffff;
     border-right: 1px solid var(--app-border);
@@ -214,9 +223,13 @@ export default {
 .side-menu {
     flex: 1;
     width: 100%;
+    min-height: 0;
     border-right: none;
     padding: 8px 0;
     overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
 }
 .side-menu.el-menu--collapse {
     width: 100%;
@@ -247,9 +260,9 @@ export default {
     width: 24px;
     height: 24px;
 }
-/* Element Plus 会给 el-menu-item 的图标套一层 tooltip trigger，图标在该层内偏右 4.5px，单独校正以对齐其余图标 */
+/* Element Plus 折叠态 tooltip trigger 内的图标偏右，按实际渲染校正以对齐其余图标 */
 .app-aside.is-collapsed .side-menu :deep(.el-menu-tooltip__trigger .app-icon) {
-    transform: translateX(-4.5px);
+    transform: translateX(-7.5px);
 }
 .app-aside.is-collapsed .side-menu :deep(.el-menu-item),
 .app-aside.is-collapsed .side-menu :deep(.el-sub-menu__title) {
@@ -276,10 +289,15 @@ export default {
     background: #f5f8ff;
 }
 .content-shell {
+    height: 100vh;
+    min-height: 0;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
 }
 .app-header {
     height: 56px;
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -349,10 +367,15 @@ export default {
     vertical-align: -3px;
 }
 .app-main {
+    flex: 1;
+    min-height: 0;
     padding: 16px 20px 32px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
 }
 .tab-bar {
-    margin: -16px -20px 16px;
+    flex: none;
     padding: 0 20px;
     height: 40px;
     display: flex;
@@ -373,5 +396,19 @@ export default {
     color: var(--app-primary);
     border-bottom: 2px solid var(--app-primary);
     font-weight: 600;
+}
+.side-menu::-webkit-scrollbar,
+.app-main::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+.side-menu::-webkit-scrollbar-thumb,
+.app-main::-webkit-scrollbar-thumb {
+    background: #c0c4cc;
+    border-radius: 3px;
+}
+.side-menu::-webkit-scrollbar-track,
+.app-main::-webkit-scrollbar-track {
+    background: transparent;
 }
 </style>

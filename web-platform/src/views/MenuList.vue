@@ -52,17 +52,7 @@
                 </el-table-column>
                 <template #empty><div class="empty-state">暂无菜单</div></template>
             </el-table>
-                    <div class="list-footer">
-                <el-pagination
-                    background
-                    layout="total, prev, pager, next"
-                    :total="Number(total)"
-                    :page-size="limit"
-                    :current-page="page"
-                    @current-change="onPage"
-                />
-            </div>
-</el-card>
+        </el-card>
     </div>
 </template>
 
@@ -73,7 +63,7 @@ import { listMenus } from '@/api/rbac.js';
 export default {
     name: 'MenuList',
     data() {
-        return { items: [], loading: false, page: 1, limit: 20, total: 0 };
+        return { items: [], loading: false };
     },
     computed: {
         menuTree() {
@@ -98,18 +88,28 @@ export default {
     mounted() {
         this.load();
     },
-    watch: {
-        page() { this.load(); },
-    },
     methods: {
-        onPage(page) { this.page = page; },
         async load() {
             this.loading = true;
             try {
-                const response = await listMenus({ limit: this.limit, offset: (this.page - 1) * this.limit });
-                const result = response.data.data;
-                if (result.ok) { this.items = result.items ?? []; this.total = Number(result.total ?? 0); }
-                else ElMessage.error(result.error ?? '加载失败');
+                // 树状目录必须完整加载后再建树，不能按页截断父子节点。
+                const limit = 100;
+                let offset = 0;
+                let total = 0;
+                const items = [];
+                do {
+                    const response = await listMenus({ limit, offset });
+                    const result = response.data.data;
+                    if (!result.ok) {
+                        ElMessage.error(result.error ?? '加载失败');
+                        return;
+                    }
+                    items.push(...(result.items ?? []));
+                    total = Number(result.total ?? 0);
+                    offset += limit;
+                } while (items.length < total);
+
+                this.items = items;
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '加载失败');
             } finally {

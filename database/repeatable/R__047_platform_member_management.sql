@@ -126,11 +126,11 @@ BEGIN
         RETURN v_auth;
     END IF;
 
-    -- 近期完整认证（MFA 尚未上线，暂以 15 分钟内 authenticated_at 替代）。
+    -- 高风险操作要求 5 分钟内完成过完整认证（密码 + 已注册的 MFA）。
     IF NOT EXISTS (
         SELECT 1 FROM auth.sessions AS s
         WHERE s.id = (v_auth->>'session_id')::BIGINT
-          AND s.authenticated_at >= clock_timestamp() - interval '15 minutes'
+          AND s.authenticated_at >= clock_timestamp() - interval '5 minutes'
     ) THEN
         RETURN jsonb_build_object('ok', false, 'error', 'STALE_CREDENTIAL');
     END IF;

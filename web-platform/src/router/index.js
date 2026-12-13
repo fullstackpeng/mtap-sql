@@ -12,11 +12,16 @@ import InvitationList from '@/views/InvitationList.vue';
 import MemberList from '@/views/MemberList.vue';
 import MenuList from '@/views/MenuList.vue';
 import PermissionList from '@/views/PermissionList.vue';
+import ProductList from '@/views/ProductList.vue';
+import FeatureQuotaList from '@/views/FeatureQuotaList.vue';
+import PlanList from '@/views/PlanList.vue';
 import Profile from '@/views/Profile.vue';
 import RoleList from '@/views/RoleList.vue';
 import TenantOnboarding from '@/views/TenantOnboarding.vue';
 import SecurityEvents from '@/views/SecurityEvents.vue';
 import Settings from '@/views/Settings.vue';
+import SubscriptionList from '@/views/SubscriptionList.vue';
+import Entitlements from '@/views/Entitlements.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { hasSessionFlag } from '@/utils/session-flag.js';
 import { resolveView, viewKeys, viewMeta } from './viewMap.js';
@@ -48,6 +53,36 @@ const router = createRouter({
                 { path: '', name: 'home', component: Home, meta: { title: '运营概览' } },
                 ...viewRoutes,
                 { path: 'tenants/onboarding', name: 'onboarding', component: TenantOnboarding, meta: { title: '开通审核' } },
+                {
+                    path: 'products',
+                    name: 'products',
+                    component: ProductList,
+                    meta: { title: '产品管理', permission: 'platform.products' },
+                },
+                {
+                    path: 'features',
+                    name: 'features',
+                    component: FeatureQuotaList,
+                    meta: { title: '功能与配额', permission: 'platform.features' },
+                },
+                {
+                    path: 'plans',
+                    name: 'plans',
+                    component: PlanList,
+                    meta: { title: '套餐版本', permission: 'platform.plans' },
+                },
+                {
+                    path: 'subscriptions',
+                    name: 'subscriptions',
+                    component: SubscriptionList,
+                    meta: { title: '订阅列表', permission: 'platform.subscriptions' },
+                },
+                {
+                    path: 'entitlements',
+                    name: 'entitlements',
+                    component: Entitlements,
+                    meta: { title: '权益调整', permission: 'platform.entitlements' },
+                },
                 { path: 'members', name: 'members', component: MemberList, meta: { title: '成员列表' } },
                 { path: 'invitations', name: 'invitations', component: InvitationList, meta: { title: '邀请管理' } },
                 { path: 'roles', name: 'roles', component: RoleList, meta: { title: '角色列表' } },

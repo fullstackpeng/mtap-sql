@@ -1,5 +1,10 @@
 import { defineStore } from 'pinia';
-import { getCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth';
+import {
+    getCurrentUser,
+    login as loginRequest,
+    logout as logoutRequest,
+    verifyMfa as verifyMfaRequest,
+} from '@/api/auth';
 import { getMe } from '@/api/platform';
 import { refreshHttp } from '@/utils/http';
 import { clearSessionFlag, markSession } from '@/utils/session-flag.js';
@@ -42,6 +47,20 @@ export const useAuthStore = defineStore('auth', {
                 username,
                 password,
                 audience: this.audience,
+            });
+            const data = response.data.data;
+            if (data?.mfa_required) {
+                return data;
+            }
+            this.applyTokens(data);
+            await this.fetchMe();
+            return data;
+        },
+
+        async verifyMfa(mfaTicket, assertion) {
+            const response = await verifyMfaRequest({
+                mfa_ticket: mfaTicket,
+                response: assertion,
             });
             this.applyTokens(response.data.data);
             await this.fetchMe();

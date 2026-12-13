@@ -47,6 +47,44 @@
             </section>
 
             <section class="section">
+                <h3 class="section-title">多因素认证（WebAuthn）</h3>
+                <el-alert
+                    class="notice"
+                    type="warning"
+                    :closable="false"
+                    show-icon
+                    title="注册安全密钥后，登录和 5 分钟内高风险操作都需要完成 WebAuthn 验证；平台账号建议至少注册两个密钥。"
+                />
+                <el-table :data="mfaCredentials" size="small" empty-text="尚未注册安全密钥">
+                    <el-table-column prop="label" label="设备名称" min-width="140" />
+                    <el-table-column label="注册时间" min-width="160">
+                        <template #default="{ row }">{{ formatDateTime(row.created_at) || '-' }}</template>
+                    </el-table-column>
+                    <el-table-column label="最后使用" min-width="160">
+                        <template #default="{ row }">{{ formatDateTime(row.last_used_at) || '-' }}</template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="90">
+                        <template #default="{ row }">
+                            <el-button link type="danger" @click="removeCredential(row)">
+                                移除
+                            </el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+                <div class="section-actions">
+                    <el-button
+                        type="primary"
+                        size="small"
+                        :loading="mfaLoading"
+                        @click="addCredential"
+                    >
+                        添加安全密钥
+                    </el-button>
+                    <el-button size="small" @click="requestReauth">重新认证</el-button>
+                </div>
+            </section>
+
+            <section class="section">
                 <h3 class="section-title">会话信息</h3>
                 <el-descriptions :column="1" border class="session-desc">
                     <el-descriptions-item label="登录受众">{{ auth.audience }}</el-descriptions-item>
@@ -70,7 +108,14 @@
 </template>
 
 <script>
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { startRegistration } from '@simplewebauthn/browser';
+import {
+    listMfaCredentials,
+    mfaRegisterOptions,
+    mfaRegisterVerify,
+    revokeMfaCredential,
+} from '@/api/auth';
 import { useAuthStore } from '@/stores/auth.js';
 import { formatDateTime } from '@/utils/format.js';
 import { preferences, savePreferences, resetPreferences } from '@/utils/preferences.js';
@@ -81,10 +126,86 @@ export default {
         return {
             prefs: preferences,
             auth: useAuthStore(),
+            mfaCredentials: [],
+            mfaLoading: false,
         };
+    },
+    mounted() {
+        this.loadMfa();
     },
     methods: {
         formatDateTime,
+        async loadMfa() {
+            try {
+                const response = await listMfaCredentials();
+                this.mfaCredentials = response.data.data.credentials ?? [];
+            } catch (error) {
+                if (error.response?.data?.code !== 'STALE_CREDENTIAL') {
+                    ElMessage.error(error.response?.data?.code ?? '安全密钥加载失败');
+                }
+            }
+        },
+        requestReauth() {
+            window.dispatchEvent(new CustomEvent('auth:reauth-required'));
+        },
+        async addCredential() {
+            if (this.mfaLoading) return;
+            this.mfaLoading = true;
+            try {
+                const optionsResponse = await mfaRegisterOptions();
+                const { mfa_ticket: ticket, options } = optionsResponse.data.data;
+                const registration = await startRegistration({ optionsJSON: options });
+                let label = '安全密钥';
+                try {
+                    const { value } = await ElMessageBox.prompt(
+                        '请输入设备名称，便于之后识别。',
+                        '命名安全密钥',
+                        {
+                            inputValue: label,
+                            inputPattern: /\S+/,
+                            inputErrorMessage: '名称不能为空',
+                        },
+                    );
+                    label = value;
+                } catch {
+                    return;
+                }
+                await mfaRegisterVerify({
+                    mfa_ticket: ticket,
+                    response: registration,
+                    label,
+                });
+                ElMessage.success('安全密钥已添加');
+                await this.loadMfa();
+            } catch (error) {
+                const code = error.response?.data?.code;
+                ElMessage.error(code ?? '安全密钥注册已取消或不受支持');
+            } finally {
+                this.mfaLoading = false;
+            }
+        },
+        async removeCredential(row) {
+            try {
+                await ElMessageBox.confirm(
+                    `确定移除安全密钥「${row.label}」吗？`,
+                    '提示',
+                    { type: 'warning' },
+                );
+            } catch {
+                return;
+            }
+            try {
+                const response = await revokeMfaCredential(row.id);
+                if (!response.data.data.ok) {
+                    ElMessage.error(response.data.data.error ?? '移除失败');
+                    return;
+                }
+                ElMessage.success('安全密钥已移除');
+                await this.loadMfa();
+            } catch (error) {
+                ElMessage.error(error.response?.data?.code ?? '移除失败');
+            }
+        },
         onThemeChange(value) {
             this.prefs.theme = value ? 'dark' : 'light';
             this.save();

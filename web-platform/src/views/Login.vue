@@ -57,14 +57,17 @@
 
         <main class="form-panel">
             <div class="form-toolbar">
-                <AppIcon name="search" />
-                <span class="toolbar-divider" />
-                <AppIcon name="db" />
-                <AppIcon name="menu" />
-                <AppIcon name="moon" />
+                <button
+                    class="theme-toggle"
+                    type="button"
+                    :title="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
+                    @click="toggleTheme"
+                >
+                    <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
+                </button>
             </div>
 
-            <div class="login-box">
+            <div v-if="!mfaTicket" class="login-box">
                 <h2>欢迎回来 <span class="wave">👋</span></h2>
                 <p class="subtitle">请输入平台管理账号以管理租户、订阅与平台权限</p>
 
@@ -88,6 +91,24 @@
                 </el-form>
             </div>
 
+            <div v-else class="login-box">
+                <h2>安全验证</h2>
+                <p class="subtitle">
+                    该账号已启用 WebAuthn 多因素认证，请使用已注册的安全密钥完成验证。
+                </p>
+                <el-button
+                    type="primary"
+                    class="submit"
+                    :loading="mfaLoading"
+                    @click="verifyMfa"
+                >
+                    验证安全密钥
+                </el-button>
+                <div class="mfa-back">
+                    <el-button link @click="resetMfa">返回重新登录</el-button>
+                </div>
+            </div>
+
             <div class="form-footer">
                 <span>ICP备 00000000号</span>
                 <span>Copyright © 2026 平台管理系统</span>
@@ -98,8 +119,10 @@
 
 <script>
 import { ElMessage } from 'element-plus';
+import { startAuthentication } from '@simplewebauthn/browser';
 import AppIcon from '@/components/AppIcon.vue';
 import { useAuthStore } from '@/stores/auth.js';
+import { preferences, savePreferences } from '@/utils/preferences.js';
 
 export default {
     name: 'LoginView',
@@ -107,16 +130,35 @@ export default {
     data() {
         return {
             auth: useAuthStore(),
-            form: { username: '', password: '' },
+            // 本地开发默认账号，生产部署前必须移除或改为环境配置。
+            form: { username: 'devadmin', password: 'DevOnly@123456' },
             loading: false,
+            mfaTicket: null,
+            mfaOptions: null,
+            mfaLoading: false,
         };
     },
+    computed: {
+        theme() {
+            return preferences.theme;
+        },
+    },
     methods: {
+        toggleTheme() {
+            preferences.theme = preferences.theme === 'dark' ? 'light' : 'dark';
+            savePreferences();
+        },
         async submit() {
             if (this.loading) return;
             this.loading = true;
             try {
-                await this.auth.login(this.form.username, this.form.password);
+                const result = await this.auth.login(this.form.username, this.form.password);
+                if (result?.mfa_required) {
+                    this.mfaTicket = result.mfa_ticket;
+                    this.mfaOptions = result.options;
+                    await this.verifyMfa();
+                    return;
+                }
                 this.$router.push({ name: 'home' });
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '登录失败');
@@ -124,7 +166,30 @@ export default {
                 this.loading = false;
             }
         },
-
+        async verifyMfa() {
+            if (this.mfaLoading) return;
+            this.mfaLoading = true;
+            try {
+                const assertion = await startAuthentication({
+                    optionsJSON: this.mfaOptions,
+                });
+                await this.auth.verifyMfa(this.mfaTicket, assertion);
+                this.$router.push({ name: 'home' });
+            } catch (error) {
+                const code = error.response?.data?.code;
+                if (code) {
+                    ElMessage.error(code);
+                } else {
+                    ElMessage.warning('安全密钥验证已取消或不受支持');
+                }
+            } finally {
+                this.mfaLoading = false;
+            }
+        },
+        resetMfa() {
+            this.mfaTicket = null;
+            this.mfaOptions = null;
+        },
     },
 };
 </script>
@@ -217,6 +282,21 @@ export default {
     width: 16px;
     height: 16px;
 }
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    border-radius: 4px;
+}
+.theme-toggle:hover {
+    color: var(--app-primary);
+    background: rgba(64, 158, 255, 0.1);
+}
 .toolbar-divider {
     width: 1px;
     height: 14px;
@@ -246,6 +326,10 @@ export default {
     width: 100%;
     height: 42px;
     font-weight: 600;
+}
+.mfa-back {
+    margin-top: 12px;
+    text-align: center;
 }
 .form-footer {
     position: absolute;

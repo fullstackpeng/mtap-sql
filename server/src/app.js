@@ -4,6 +4,7 @@ import { createPools, loadConfig } from './config/index.js';
 import { registerDb } from './plugins/db.js';
 import { registerErrors } from './plugins/errors.js';
 import { registerRequestContext } from './plugins/request-context.js';
+import { registerSecurity } from './plugins/security.js';
 import { newRequestId } from './shared/tokens.js';
 import { registerHealth } from './modules/health/routes.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
@@ -13,6 +14,8 @@ import { registerTenantRoutes } from './modules/tenant/routes.js';
 import { registerSystemRoutes } from './modules/system/routes.js';
 import { registerPlatformRbacRoutes } from './modules/platform-rbac/routes.js';
 import { registerAuditRoutes } from './modules/audit/routes.js';
+import { registerProductRoutes } from './modules/product/routes.js';
+import { registerBillingRoutes } from './modules/billing/routes.js';
 
 export async function buildApp({ config, pools, logger } = {}) {
     const resolvedConfig = config ?? loadConfig();
@@ -45,6 +48,7 @@ export async function buildApp({ config, pools, logger } = {}) {
     });
 
     await app.register(cookie);
+    await registerSecurity(app, resolvedConfig);
     await registerDb(app, resolvedPools);
     await registerRequestContext(app);
     await registerErrors(app);
@@ -58,6 +62,8 @@ export async function buildApp({ config, pools, logger } = {}) {
     await registerSystemRoutes(app);
     await registerPlatformRbacRoutes(app);
     await registerAuditRoutes(app);
+    await registerProductRoutes(app);
+    await registerBillingRoutes(app);
 
     return app;
 }

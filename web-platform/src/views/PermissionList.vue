@@ -17,6 +17,7 @@
             <el-table :data="permissions" v-loading="loading" row-key="id">
                 <el-table-column prop="code" label="编码" min-width="220" />
                 <el-table-column prop="name" label="名称" min-width="150" />
+                <el-table-column prop="description" label="说明" min-width="220" show-overflow-tooltip />
                 <el-table-column prop="module" label="模块" width="110" />
                 <el-table-column label="风险" width="90">
                     <template #default="{ row }">

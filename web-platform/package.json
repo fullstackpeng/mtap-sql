@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^13.2.2",
     "axios": "1.22.0",
     "element-plus": "2.14.9",
     "pinia": "3.0.4",

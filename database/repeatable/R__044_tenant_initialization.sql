@@ -43,6 +43,9 @@ BEGIN
     VALUES
         (p_tenant_id, p_owner_user_id, p_issued_by_user_id, p_invite_token_hash, 'initial_owner');
 
+    -- 初始化租户内置角色与订阅权限；所有者角色在邀请接受后同步。
+    PERFORM tenant.initialize_roles(p_tenant_id);
+
     INSERT INTO audit.security_events
         (user_id, event_type, outcome, audience, request_id, details, created_at)
     VALUES
@@ -75,6 +78,7 @@ DECLARE
     v_owner_ok   BOOLEAN := false;
     v_root_ok    BOOLEAN := false;
     v_invite_ok  BOOLEAN := false;
+    v_core_ok    BOOLEAN := false;
     v_ready      BOOLEAN;
 BEGIN
     v_auth := api_platform.require_tenant_permission(p_access_token_hash, p_request_id, 'platform:tenant:get');
@@ -112,7 +116,19 @@ BEGIN
           AND i.status = 'accepted'
     ) INTO v_invite_ok;
 
-    v_ready := v_owner_ok AND v_root_ok AND v_invite_ok;
+    SELECT EXISTS (
+        SELECT 1
+        FROM billing.subscriptions AS s
+        JOIN product.products AS p ON p.id = s.product_id AND p.code = 'core'
+        JOIN billing.subscription_periods AS sp
+            ON sp.tenant_id = s.tenant_id AND sp.subscription_id = s.id
+           AND sp.status = 'valid'
+           AND sp.starts_at <= clock_timestamp()
+           AND clock_timestamp() < sp.ends_at
+        WHERE s.tenant_id = v_tenant.id AND s.status = 'open'
+    ) INTO v_core_ok;
+
+    v_ready := v_owner_ok AND v_root_ok AND v_invite_ok AND v_core_ok;
 
     RETURN jsonb_build_object(
         'ok', true,
@@ -122,7 +138,8 @@ BEGIN
         'checks', jsonb_build_object(
             'owner', v_owner_ok,
             'root_department', v_root_ok,
-            'initial_invitation', v_invite_ok
+            'initial_invitation', v_invite_ok,
+            'core_subscription', v_core_ok
         ),
         'owner_name', api_platform.tenant_owner_name(v_tenant.owner_member_id, v_tenant.id)
     );

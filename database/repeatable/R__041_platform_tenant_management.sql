@@ -109,15 +109,16 @@ GRANT EXECUTE ON FUNCTION api_platform.get_tenant(BYTEA, UUID, BIGINT) TO platfo
 
 
 CREATE OR REPLACE FUNCTION api_platform.create_tenant(
-    p_access_token_hash BYTEA,
-    p_request_id        UUID,
-    p_code              TEXT,
-    p_name              TEXT,
-    p_owner_user_id     BIGINT,
-    p_invite_token_hash BYTEA,
-    p_description       TEXT DEFAULT NULL,
-    p_timezone          TEXT DEFAULT 'UTC',
-    p_locale            TEXT DEFAULT 'zh-CN'
+    p_access_token_hash  BYTEA,
+    p_request_id         UUID,
+    p_code               TEXT,
+    p_name               TEXT,
+    p_owner_user_id      BIGINT,
+    p_invite_token_hash  BYTEA,
+    p_core_plan_version_id BIGINT,
+    p_description        TEXT DEFAULT NULL,
+    p_timezone           TEXT DEFAULT 'UTC',
+    p_locale             TEXT DEFAULT 'zh-CN'
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -128,6 +129,7 @@ DECLARE
     v_auth     JSONB;
     v_tenant   JSONB;
     v_init     JSONB;
+    v_core     JSONB;
     v_id       BIGINT;
     v_now      TIMESTAMPTZ := clock_timestamp();
 BEGIN
@@ -140,6 +142,7 @@ BEGIN
        OR p_name IS NULL OR char_length(btrim(p_name)) NOT BETWEEN 1 AND 150
        OR p_owner_user_id IS NULL OR p_owner_user_id <= 0
        OR p_invite_token_hash IS NULL OR octet_length(p_invite_token_hash) <> 32
+       OR p_core_plan_version_id IS NULL OR p_core_plan_version_id <= 0
        OR p_timezone IS NULL OR char_length(btrim(p_timezone)) NOT BETWEEN 1 AND 64
        OR p_locale IS NULL OR char_length(btrim(p_locale)) NOT BETWEEN 2 AND 20 THEN
         RETURN jsonb_build_object('ok', false, 'error', 'INVALID_ARGUMENT');
@@ -164,12 +167,22 @@ BEGIN
         RAISE EXCEPTION 'tenant initialization failed: %', v_init->>'error';
     END IF;
 
+    v_core := billing.create_initial_subscription(
+        v_id, p_core_plan_version_id,
+        (v_auth->>'user_id')::BIGINT, p_request_id
+    );
+    IF NOT (v_core->>'ok')::BOOLEAN THEN
+        RAISE EXCEPTION 'core subscription initialization failed: %', v_core->>'error';
+    END IF;
+
     INSERT INTO audit.security_events
         (user_id, event_type, outcome, audience, request_id, details, created_at)
     VALUES
         ((v_auth->>'user_id')::BIGINT, 'platform.tenant.create', 'success', 'platform',
          p_request_id, jsonb_build_object('tenant_id', v_id::TEXT, 'code', btrim(p_code),
-                                         'owner_user_id', p_owner_user_id::TEXT), v_now);
+                                         'owner_user_id', p_owner_user_id::TEXT,
+                                         'core_plan_version_id', p_core_plan_version_id::TEXT,
+                                         'subscription_id', v_core->>'subscription_id'), v_now);
 
     SELECT jsonb_build_object(
         'id', t.id::TEXT, 'code', t.code, 'name', t.name, 'description', t.description,
@@ -182,12 +195,16 @@ BEGIN
     ) INTO v_tenant
     FROM tenant.tenants AS t WHERE t.id = v_id;
 
-    RETURN jsonb_build_object('ok', true, 'tenant', v_tenant);
+    RETURN jsonb_build_object('ok', true, 'tenant', v_tenant,
+                              'core_subscription', jsonb_build_object(
+                                  'subscription_id', v_core->>'subscription_id',
+                                  'period_id', v_core->>'period_id'
+                              ));
 END
 $function$;
-ALTER FUNCTION api_platform.create_tenant(BYTEA, UUID, TEXT, TEXT, BIGINT, BYTEA, TEXT, TEXT, TEXT) OWNER TO platform_executor;
-REVOKE ALL ON FUNCTION api_platform.create_tenant(BYTEA, UUID, TEXT, TEXT, BIGINT, BYTEA, TEXT, TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api_platform.create_tenant(BYTEA, UUID, TEXT, TEXT, BIGINT, BYTEA, TEXT, TEXT, TEXT) TO platform_api;
+ALTER FUNCTION api_platform.create_tenant(BYTEA, UUID, TEXT, TEXT, BIGINT, BYTEA, BIGINT, TEXT, TEXT, TEXT) OWNER TO platform_executor;
+REVOKE ALL ON FUNCTION api_platform.create_tenant(BYTEA, UUID, TEXT, TEXT, BIGINT, BYTEA, BIGINT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api_platform.create_tenant(BYTEA, UUID, TEXT, TEXT, BIGINT, BYTEA, BIGINT, TEXT, TEXT, TEXT) TO platform_api;
 
 
 CREATE OR REPLACE FUNCTION api_platform.update_tenant(
@@ -322,7 +339,7 @@ BEGIN
         IF NOT EXISTS (
             SELECT 1 FROM auth.sessions AS s
             WHERE s.id = (auth.verify_access_token(p_access_token_hash, 'platform', p_request_id)->>'session_id')::BIGINT
-              AND s.authenticated_at >= v_now - interval '15 minutes'
+              AND s.authenticated_at >= v_now - interval '5 minutes'
         ) THEN
             RETURN jsonb_build_object('ok', false, 'error', 'STALE_CREDENTIAL');
         END IF;

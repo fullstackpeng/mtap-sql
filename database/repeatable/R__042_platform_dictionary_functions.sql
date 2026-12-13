@@ -65,8 +65,9 @@ SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
-    v_auth JSONB;
+    v_auth  JSONB;
     v_items JSONB;
+    v_total BIGINT;
 BEGIN
     v_auth := api_platform.require_dictionary_permission(p_access_token_hash, p_request_id, 'platform:dictionary:list');
     IF NOT (v_auth->>'ok')::BOOLEAN THEN
@@ -104,7 +105,11 @@ BEGIN
         ORDER BY d0.id LIMIT p_limit OFFSET p_offset
     ) AS d;
 
-    RETURN jsonb_build_object('ok', true, 'dictionaries', v_items,
+    SELECT count(*) INTO v_total
+    FROM system.dictionaries AS d0
+    WHERE COALESCE(p_include_disabled, false) OR d0.is_enabled;
+
+    RETURN jsonb_build_object('ok', true, 'dictionaries', v_items, 'total', v_total::TEXT,
                               'limit', p_limit, 'offset', p_offset);
 END
 $function$;

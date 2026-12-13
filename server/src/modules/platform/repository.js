@@ -52,7 +52,7 @@ export async function createTenant(pool, accessTokenHash, requestId, body, invit
     const { rows } = await pool.query(
         `SELECT api_platform.create_tenant(
             $1::bytea, $2::uuid, $3::text, $4::text, $5::bigint, $6::bytea,
-            $7::text, $8::text, $9::text
+            $7::bigint, $8::text, $9::text, $10::text
          ) AS result`,
         [
             accessTokenHash,
@@ -61,6 +61,7 @@ export async function createTenant(pool, accessTokenHash, requestId, body, invit
             body.name,
             body.owner_user_id,
             inviteTokenHash,
+            Number(body.core_plan_version_id),
             body.description ?? null,
             body.timezone,
             body.locale,

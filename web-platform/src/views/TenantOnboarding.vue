@@ -28,6 +28,7 @@
                             <el-tag :type="checkType(row, 'owner')" size="small">所有者</el-tag>
                             <el-tag :type="checkType(row, 'root_department')" size="small">根部门</el-tag>
                             <el-tag :type="checkType(row, 'initial_invitation')" size="small">初始邀请</el-tag>
+                            <el-tag :type="checkType(row, 'core_subscription')" size="small">核心订阅</el-tag>
                         </div>
                     </template>
                 </el-table-column>

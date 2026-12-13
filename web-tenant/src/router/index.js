@@ -1,3 +1,4 @@
+import { ElMessage } from 'element-plus';
 import { createRouter, createWebHistory } from 'vue-router';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -5,8 +6,22 @@ import Forbidden from '@/views/Forbidden.vue';
 import Home from '@/views/Home.vue';
 import Login from '@/views/Login.vue';
 import NotFound from '@/views/NotFound.vue';
+import Profile from '@/views/Profile.vue';
+import Settings from '@/views/Settings.vue';
+import Subscription from '@/views/Subscription.vue';
+import Entitlements from '@/views/Entitlements.vue';
+import RoleList from '@/views/RoleList.vue';
+import MemberGrants from '@/views/MemberGrants.vue';
+import RbacEvents from '@/views/RbacEvents.vue';
+import DepartmentList from '@/views/DepartmentList.vue';
+import PositionList from '@/views/PositionList.vue';
+import AuditEvents from '@/views/AuditEvents.vue';
+import Onboarding from '@/views/Onboarding.vue';
 import { useAuthStore } from '@/stores/auth.js';
+import { hasSessionFlag } from '@/utils/session-flag.js';
 import { resolveView, viewKeys } from './viewMap.js';
+
+const SESSION_EXPIRED = '登录已过期，请重新登录';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -19,11 +34,72 @@ const router = createRouter({
             ],
         },
         {
+            path: '/onboarding',
+            name: 'onboarding',
+            component: Onboarding,
+            meta: { public: true },
+        },
+        {
             path: '/',
             component: AppLayout,
             name: 'app',
             children: [
-                { path: '', name: 'home', component: Home, meta: { title: '我的工作台' } },
+                {
+                    path: '',
+                    name: 'home',
+                    component: Home,
+                    meta: { title: '我的工作台', permission: 'tenant.overview' },
+                },
+                {
+                    path: 'subscription',
+                    name: 'subscription',
+                    component: Subscription,
+                    meta: { title: '当前订阅', permission: 'tenant.subscription.current' },
+                },
+                {
+                    path: 'entitlements',
+                    name: 'entitlements',
+                    component: Entitlements,
+                    meta: { title: '权益与用量', permission: 'tenant.subscription.entitlements' },
+                },
+                {
+                    path: 'departments',
+                    name: 'departments',
+                    component: DepartmentList,
+                    meta: { title: '部门管理', permission: 'tenant.organization.departments' },
+                },
+                {
+                    path: 'positions',
+                    name: 'positions',
+                    component: PositionList,
+                    meta: { title: '岗位管理', permission: 'tenant.organization.positions' },
+                },
+                {
+                    path: 'roles',
+                    name: 'roles',
+                    component: RoleList,
+                    meta: { title: '角色管理', permission: 'tenant.rbac.roles' },
+                },
+                {
+                    path: 'grants',
+                    name: 'grants',
+                    component: MemberGrants,
+                    meta: { title: '成员授权', permission: 'tenant.rbac.grants' },
+                },
+                {
+                    path: 'rbac-events',
+                    name: 'rbac-events',
+                    component: RbacEvents,
+                    meta: { title: '授权事件', permission: 'tenant.rbac.events' },
+                },
+                {
+                    path: 'audit',
+                    name: 'audit-events',
+                    component: AuditEvents,
+                    meta: { title: '审计事件', permission: 'tenant.audit.events' },
+                },
+                { path: 'profile', name: 'profile', component: Profile, meta: { title: '个人资料' } },
+                { path: 'settings', name: 'settings', component: Settings, meta: { title: '系统设置' } },
                 { path: '403', name: 'forbidden', component: Forbidden },
                 { path: '404', name: 'not-found', component: NotFound },
             ],
@@ -50,12 +126,26 @@ router.beforeEach(async (to) => {
     const auth = useAuthStore();
 
     if (to.meta.public) {
+        if (to.name === 'onboarding') {
+            return true;
+        }
+        if (to.name === 'login' && to.query.invite) {
+            return true;
+        }
         return auth.accessToken ? { name: 'home' } : true;
     }
 
+    const hadSession = hasSessionFlag();
+
     if (!auth.accessToken) {
         const restored = await auth.silentRefresh();
-        if (!restored) return { name: 'login' };
+        if (!restored) {
+            if (hadSession) {
+                ElMessage.warning(SESSION_EXPIRED);
+                auth.clear();
+            }
+            return { name: 'login' };
+        }
     }
 
     if (!auth.user) {
@@ -63,11 +153,17 @@ router.beforeEach(async (to) => {
             await auth.fetchMe();
         } catch {
             auth.clear();
+            ElMessage.warning(SESSION_EXPIRED);
             return { name: 'login' };
         }
     }
 
     syncDynamicRoutes(auth.menu);
+
+    if (to.meta.permission && !auth.menu.includes(to.meta.permission)) {
+        return { name: 'forbidden' };
+    }
+
     return true;
 });
 

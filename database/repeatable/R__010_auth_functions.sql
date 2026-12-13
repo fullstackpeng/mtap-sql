@@ -153,6 +153,18 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'error', 'INVALID_CREDENTIALS');
     END IF;
 
+    -- 平台受众必须拥有 active 平台成员身份，避免租户-only 账号建立平台会话。
+    IF p_audience = 'platform' AND NOT EXISTS (
+        SELECT 1 FROM platform.members AS m
+        WHERE m.user_id = p_user_id AND m.status = 'active'
+    ) THEN
+        INSERT INTO audit.security_events
+            (user_id, event_type, outcome, audience, request_id, ip_address, user_agent, details, created_at)
+        VALUES (p_user_id, 'auth.session.login', 'failure', p_audience, p_request_id,
+                p_ip_address, p_user_agent, jsonb_build_object('reason', 'not_platform_member'), v_now);
+        RETURN jsonb_build_object('ok', false, 'error', 'NOT_PLATFORM_MEMBER');
+    END IF;
+
     IF p_audience = 'platform' THEN
         v_access_expires := v_now + interval '10 minutes';
         v_refresh_expires := least(v_now + interval '12 hours', v_now + interval '30 days');

@@ -217,6 +217,25 @@
                     </el-select>
                     <div class="form-hint">开户后由该账号作为初始所有者，可在开通审核页接受邀请</div>
                 </el-form-item>
+                <el-form-item v-if="formMode === 'create'" label="核心套餐" required>
+                    <el-select
+                        v-model="form.core_plan_version_id"
+                        filterable
+                        class="form-select"
+                        placeholder="选择已发布的 core 套餐版本"
+                        :loading="corePlanLoading"
+                    >
+                        <el-option
+                            v-for="version in corePlanVersions"
+                            :key="version.id"
+                            :label="version.label"
+                            :value="version.id"
+                        />
+                    </el-select>
+                    <div class="form-hint">
+                        {{ corePlanVersions.length ? '开户时自动初始化 core 订阅' : '暂无已发布 core 套餐版本，请先在套餐版本中创建并发布' }}
+                    </div>
+                </el-form-item>
                 <el-form-item label="描述">
                     <el-input v-model="form.description" type="textarea" :rows="2" />
                 </el-form-item>
@@ -253,6 +272,7 @@ import {
     updateTenant,
 } from '@/api/platform.js';
 import { dictionaryItems } from '@/api/system.js';
+import { listPlanVersions, listPlans, listProducts } from '@/api/product.js';
 import { formatDateTime } from '@/utils/format.js';
 import { preferences, savePreferences } from '@/utils/preferences.js';
 
@@ -292,6 +312,7 @@ export default {
                 code: '',
                 name: '',
                 owner_user_id: null,
+                core_plan_version_id: '',
                 description: '',
                 timezone: 'UTC',
                 locale: 'zh-CN',
@@ -302,6 +323,8 @@ export default {
             timezoneOptions: [],
             localeOptions: [],
             ownerCandidates: [],
+            corePlanVersions: [],
+            corePlanLoading: false,
         };
     },
     computed: {
@@ -338,6 +361,41 @@ export default {
                 if (result.ok) this.ownerCandidates = result.users ?? [];
             } catch {
                 // 候选列表失败时用户无法提交，提示由接口错误给出
+            }
+        },
+        async loadCorePlanVersions() {
+            this.corePlanLoading = true;
+            this.corePlanVersions = [];
+            try {
+                const productsResponse = await listProducts({ limit: 100, offset: 0, keyword: 'core' });
+                const products = productsResponse.data.data.items ?? [];
+                const core = products.find((product) => product.code === 'core' && product.status === 'active');
+                if (!core) return;
+                const plansResponse = await listPlans({
+                    product_id: core.id,
+                    limit: 100,
+                    offset: 0,
+                    status: 'active',
+                });
+                const plans = plansResponse.data.data.items ?? [];
+                const groups = await Promise.all(
+                    plans.map(async (plan) => {
+                        const versionsResponse = await listPlanVersions(plan.id, { limit: 100, offset: 0 });
+                        const versions = versionsResponse.data.data.items ?? [];
+                        return versions
+                            .filter((version) => version.status === 'published')
+                            .map((version) => ({
+                                id: version.id,
+                                label: `${plan.name} · v${version.version_no} · ${version.currency} ${version.price_amount} · ${version.duration_days}天`,
+                            }));
+                    }),
+                );
+                this.corePlanVersions = groups.flat();
+                this.form.core_plan_version_id = this.corePlanVersions[0]?.id ?? '';
+            } catch {
+                // 无可用 core 套餐时保持空列表，提交由后端返回明确错误。
+            } finally {
+                this.corePlanLoading = false;
             }
         },
         async generateCode() {
@@ -430,16 +488,18 @@ export default {
                 code: '',
                 name: '',
                 owner_user_id: null,
+                core_plan_version_id: '',
                 description: '',
                 timezone: 'UTC',
                 locale: 'zh-CN',
                 version: 1,
             };
         },
-        openCreate() {
+        async openCreate() {
             this.resetForm();
             this.formMode = 'create';
             this.formVisible = true;
+            await this.loadCorePlanVersions();
         },
         openEdit(row) {
             this.form = {
@@ -463,6 +523,10 @@ export default {
                 ElMessage.warning('请选择初始所有者');
                 return;
             }
+            if (this.formMode === 'create' && !this.form.core_plan_version_id) {
+                ElMessage.warning('请选择已发布的 core 套餐版本');
+                return;
+            }
             this.formLoading = true;
             try {
                 const payload = {
@@ -474,6 +538,7 @@ export default {
                 };
                 if (this.formMode === 'create') {
                     payload.owner_user_id = this.form.owner_user_id;
+                    payload.core_plan_version_id = this.form.core_plan_version_id;
                 }
                 const response =
                     this.formMode === 'create'

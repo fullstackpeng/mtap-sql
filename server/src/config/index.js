@@ -9,14 +9,22 @@ const defaultDatabaseUrl = {
 };
 
 export function loadConfig(env = process.env) {
+    const nodeEnv = env.NODE_ENV ?? 'development';
+    const origins = {
+        platform: env.PLATFORM_ORIGIN ?? 'http://127.0.0.1:5173',
+        tenant: env.TENANT_ORIGIN ?? 'http://127.0.0.1:5174',
+    };
     return {
         port: Number.parseInt(env.PORT ?? '3000', 10),
         logLevel: env.LOG_LEVEL ?? 'info',
-        nodeEnv: env.NODE_ENV ?? 'development',
-        cookieSecure: (env.NODE_ENV ?? 'development') === 'production',
-        origins: {
-            platform: env.PLATFORM_ORIGIN ?? 'http://127.0.0.1:5173',
-            tenant: env.TENANT_ORIGIN ?? 'http://127.0.0.1:5174',
+        nodeEnv,
+        cookieSecure: nodeEnv === 'production',
+        origins,
+        webauthn: {
+            rpID: env.WEBAUTHN_RP_ID ?? new URL(origins.platform).hostname,
+            rpName: env.WEBAUTHN_RP_NAME ?? 'mtap-sql',
+            // 平台强制 MFA 需在完成首批安全密钥注册后由部署配置显式开启，避免初始化锁死。
+            platformRequired: (env.AUTH_MFA_PLATFORM_REQUIRED ?? 'false') === 'true',
         },
         database: {
             auth: env.DATABASE_AUTH_URL ?? defaultDatabaseUrl.auth,

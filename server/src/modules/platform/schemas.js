@@ -46,7 +46,14 @@ const statusActionBodySchema = {
 };
 
 export const createTenantSchema = {
-    body: tenantWriteBodySchema,
+    body: {
+        ...tenantWriteBodySchema,
+        required: [...tenantWriteBodySchema.required, 'core_plan_version_id'],
+        properties: {
+            ...tenantWriteBodySchema.properties,
+            core_plan_version_id: { type: 'string', pattern: '^[1-9][0-9]*$' },
+        },
+    },
     params: undefined,
 };
 

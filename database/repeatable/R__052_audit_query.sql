@@ -54,6 +54,24 @@ BEGIN
                r.target_type, r.target_id::TEXT, r.request_id, r.reason_code,
                COALESCE(r.after_data, r.before_data, '{}'::JSONB)
         FROM platform.rbac_events AS r
+        UNION ALL
+        SELECT o.created_at, 'tenant.organization_events'::TEXT, o.id::TEXT,
+               o.event_code, 'success'::TEXT, o.actor_user_id::TEXT, o.actor_member_id::TEXT,
+               o.target_type, o.target_id::TEXT, o.request_id, o.reason,
+               COALESCE(o.after_data, o.before_data, '{}'::JSONB)
+        FROM tenant.organization_events AS o
+        UNION ALL
+        SELECT tr.created_at, 'tenant.rbac_events'::TEXT, tr.id::TEXT,
+               tr.event_type, 'success'::TEXT, tr.actor_user_id::TEXT, tr.actor_member_id::TEXT,
+               tr.target_type, tr.target_id::TEXT, tr.request_id, tr.reason,
+               COALESCE(tr.after_data, tr.before_data, '{}'::JSONB)
+        FROM tenant.rbac_events AS tr
+        UNION ALL
+        SELECT e.created_at, 'billing.subscription_events'::TEXT, e.id::TEXT,
+               e.event_type, 'success'::TEXT, e.actor_user_id::TEXT, NULL::TEXT,
+               'subscription'::TEXT, e.subscription_id::TEXT, e.request_id, e.reason,
+               COALESCE(e.after_data, e.before_data, '{}'::JSONB)
+        FROM billing.subscription_events AS e
     ), filtered AS (
         SELECT a.* FROM all_events AS a
         WHERE a.created_at >= v_from AND a.created_at < v_to

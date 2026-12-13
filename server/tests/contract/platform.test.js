@@ -66,3 +66,35 @@ test('GET /api/platform/tenants 返回租户列表并支持游标分页', { skip
         await app.close();
     }
 });
+
+test('字典列表返回分页 total', { skip: !enabled }, async () => {
+    const config = loadConfig();
+    const pools = createPools(config);
+    const app = await buildApp({ config, pools, logger: false });
+
+    try {
+        const login = await app.inject({
+            method: 'POST',
+            url: '/api/auth/login',
+            payload: {
+                username: 'devadmin',
+                password: process.env.DEV_PASSWORD,
+                audience: 'platform',
+            },
+        });
+        const authorization = `Bearer ${login.json().data.access_token}`;
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/api/platform/dictionaries?limit=1&offset=0',
+            headers: { authorization },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+        const data = response.json().data;
+        assert.equal(data.ok, true);
+        assert.ok(Number(data.total) >= 1);
+        assert.equal(data.limit, 1);
+    } finally {
+        await app.close();
+    }
+});

@@ -15,6 +15,7 @@
             <el-table :data="roles" v-loading="loading" row-key="id">
                 <el-table-column prop="code" label="编码" min-width="170" />
                 <el-table-column prop="name" label="名称" min-width="140" />
+                <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip />
                 <el-table-column label="类型" width="100">
                     <template #default="{ row }">
                         <el-tag :type="row.is_builtin ? 'warning' : 'info'" size="small">

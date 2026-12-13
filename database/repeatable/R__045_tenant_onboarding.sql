@@ -57,6 +57,8 @@ DECLARE
     v_root     tenant.departments%ROWTYPE;
     v_member_id BIGINT;
     v_check    JSONB;
+    v_quota    JSONB;
+    v_hash     BYTEA;
 BEGIN
     v_auth := api_platform.require_tenant_permission(p_access_token_hash, p_request_id, 'platform:tenant:activate');
     IF NOT (v_auth->>'ok')::BOOLEAN THEN
@@ -96,6 +98,17 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'error', 'PRECONDITION_FAILED');
     END IF;
 
+    -- 初始所有者计入 core 成员配额；配额失败时不创建成员，整笔开户保持 pending。
+    PERFORM set_config('app.tenant_id', p_tenant_id::TEXT, true);
+    v_hash := decode(md5(p_request_id::TEXT || ':member-consume'), 'hex')
+           || decode(md5(p_request_id::TEXT || ':member-consume2'), 'hex');
+    v_quota := billing.consume_onboarding_member_quota(
+        p_tenant_id, p_request_id, v_hash
+    );
+    IF NOT (v_quota->>'ok')::BOOLEAN THEN
+        RETURN v_quota;
+    END IF;
+
     INSERT INTO tenant.members
         (tenant_id, user_id, department_id, status, display_name, joined_at, created_by, updated_by)
     VALUES
@@ -115,6 +128,8 @@ BEGIN
     UPDATE tenant.tenants AS t
     SET owner_member_id = v_member_id
     WHERE t.id = p_tenant_id;
+
+    PERFORM tenant.sync_owner_role(p_tenant_id);
 
     INSERT INTO audit.security_events
         (user_id, event_type, outcome, audience, request_id, details, created_at)

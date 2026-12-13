@@ -17,13 +17,37 @@ export function attachAuth(tokenGetter, refreshedHandler, expiredHandler) {
     onExpired = expiredHandler;
 }
 
+function readCookie(name) {
+    const prefix = `${name}=`;
+    return (
+        document.cookie
+            .split(';')
+            .map((item) => item.trim())
+            .find((item) => item.startsWith(prefix))
+            ?.slice(prefix.length) ?? ''
+    );
+}
+
+function attachCsrfHeader(config) {
+    const url = config.url ?? '';
+    if (config.method?.toLowerCase() === 'post' && (url.includes('/auth/refresh') || url.includes('/auth/logout'))) {
+        const token = readCookie('csrf_token');
+        if (token) {
+            config.headers['X-CSRF-Token'] = token;
+        }
+    }
+    return config;
+}
+
 http.interceptors.request.use((config) => {
     const token = getToken();
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }
-    return config;
+    return attachCsrfHeader(config);
 });
+
+refreshHttp.interceptors.request.use(attachCsrfHeader);
 
 let refreshing = null;
 
@@ -46,6 +70,9 @@ export function refreshSession() {
 http.interceptors.response.use(
     (response) => response,
     async (error) => {
+        if (error.response?.data?.code === 'STALE_CREDENTIAL') {
+            window.dispatchEvent(new CustomEvent('auth:reauth-required'));
+        }
         const config = error.config;
         if (
             error.response?.status !== 401 ||

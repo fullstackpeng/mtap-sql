@@ -85,4 +85,60 @@ html.dark .el-descriptions,
 html.dark .el-table {
     --el-table-bg-color: #1d1e1f;
     --el-table-tr-bg-color: #1d1e1f;
+    --el-table-header-bg-color: #262728;
+    --el-table-border-color: #303133;
+    --el-table-text-color: var(--app-text);
+    --el-table-header-text-color: var(--app-text);
+}
+
+html.dark .el-card {
+    --el-card-bg-color: #1d1e1f;
+    color: var(--app-text);
+}
+
+html.dark .catalog-page,
+html.dark .entitlements-page,
+html.dark .subscription-page {
+    color: var(--app-text);
+}
+
+html.dark .summary-name,
+html.dark .form-hint {
+    color: var(--app-text-secondary);
+}
+
+html.dark .period-range,
+html.dark .muted,
+html.dark .summary-code {
+    color: var(--app-text-secondary);
+}
+
+/* 登录页暗色 */
+html.dark .login-page {
+    background: #141414;
+}
+html.dark .brand-panel {
+    background: linear-gradient(145deg, #171b24 0%, #1c2740 52%, #223458 100%);
+}
+html.dark .brand-head,
+html.dark .brand-main h1,
+html.dark .login-box h2 {
+    color: var(--app-text);
+}
+html.dark .brand-main p,
+html.dark .brand-foot,
+html.dark .subtitle,
+html.dark .form-toolbar,
+html.dark .form-footer {
+    color: var(--app-text-secondary);
+}
+html.dark .form-panel {
+    background: #1d1e1f;
+}
+html.dark .toolbar-divider {
+    background: var(--app-border);
+}
+html.dark .login-box .el-input__wrapper {
+    background: #262728;
+    box-shadow: 0 0 0 1px var(--app-border) inset;
 }

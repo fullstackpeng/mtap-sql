@@ -1,14 +1,35 @@
 import { defineStore } from 'pinia';
-import { getCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth';
-import { getMembership, listMyTenants } from '@/api/tenant';
-import { refreshHttp } from '@/utils/http';
+import {
+    getCurrentUser,
+    login as loginRequest,
+    logout as logoutRequest,
+    verifyMfa as verifyMfaRequest,
+} from '@/api/auth';
+import {
+    getMembership,
+    getMyMenus,
+    getMyPermissions,
+    listMyTenants,
+} from '@/api/tenant';
+import { refreshSession } from '@/utils/http';
+import { clearSessionFlag, markSession } from '@/utils/session-flag.js';
+
+function collectMenuKeys(nodes, target = []) {
+    for (const node of nodes ?? []) {
+        if (node.component_key) target.push(node.component_key);
+        collectMenuKeys(node.children, target);
+    }
+    return target;
+}
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
         accessToken: null,
+        expiresAt: null,
         user: null,
         permissions: [],
         menu: [],
+        menuTree: [],
         tenants: [],
         currentTenant: null,
         audience: 'tenant',
@@ -21,12 +42,13 @@ export const useAuthStore = defineStore('auth', {
     actions: {
         applyTokens(data) {
             this.accessToken = data?.access_token ?? null;
+            this.expiresAt = data?.expires_at ?? null;
+            if (this.accessToken) markSession();
         },
 
         async silentRefresh() {
             try {
-                const response = await refreshHttp.post('/auth/refresh');
-                this.applyTokens(response.data.data);
+                await refreshSession();
                 return true;
             } catch {
                 return false;
@@ -39,6 +61,20 @@ export const useAuthStore = defineStore('auth', {
                 password,
                 audience: this.audience,
             });
+            const data = response.data.data;
+            if (data?.mfa_required) {
+                return data;
+            }
+            this.applyTokens(data);
+            await this.fetchMe();
+            return data;
+        },
+
+        async verifyMfa(mfaTicket, assertion) {
+            const response = await verifyMfaRequest({
+                mfa_ticket: mfaTicket,
+                response: assertion,
+            });
             this.applyTokens(response.data.data);
             await this.fetchMe();
         },
@@ -48,12 +84,38 @@ export const useAuthStore = defineStore('auth', {
             this.user = me.data.data;
             const tenants = await listMyTenants();
             this.tenants = tenants.data.data.tenants ?? [];
-            this.menu = ['tenant.overview'];
+            if (!this.currentTenant && this.tenants[0]) {
+                await this.selectTenant(this.tenants[0].id);
+            } else if (!this.tenants.length) {
+                this.permissions = [];
+                this.menu = [];
+                this.menuTree = [];
+            }
         },
 
         async selectTenant(tenantId) {
             const response = await getMembership(tenantId);
             this.currentTenant = response.data.data;
+            await this.loadAccess();
+        },
+
+        async loadAccess() {
+            const tenantId = this.currentTenant?.tenant_id;
+            if (!tenantId) {
+                this.permissions = [];
+                this.menu = [];
+                this.menuTree = [];
+                return;
+            }
+            const [permissionsResponse, menusResponse] = await Promise.all([
+                getMyPermissions(tenantId),
+                getMyMenus(tenantId),
+            ]);
+            const permissions = permissionsResponse.data.data;
+            const menus = menusResponse.data.data;
+            this.permissions = permissions.ok ? permissions.permissions ?? [] : [];
+            this.menuTree = menus.ok ? menus.menu_tree ?? [] : [];
+            this.menu = collectMenuKeys(this.menuTree);
         },
 
         async logout() {
@@ -66,10 +128,13 @@ export const useAuthStore = defineStore('auth', {
         },
 
         clear() {
+            clearSessionFlag();
             this.accessToken = null;
+            this.expiresAt = null;
             this.user = null;
             this.permissions = [];
             this.menu = [];
+            this.menuTree = [];
             this.tenants = [];
             this.currentTenant = null;
         },
