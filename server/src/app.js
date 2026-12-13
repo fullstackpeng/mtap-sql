@@ -16,6 +16,11 @@ import { registerPlatformRbacRoutes } from './modules/platform-rbac/routes.js';
 import { registerAuditRoutes } from './modules/audit/routes.js';
 import { registerProductRoutes } from './modules/product/routes.js';
 import { registerBillingRoutes } from './modules/billing/routes.js';
+import { createMailService } from './modules/mail/service.js';
+import { registerMailRoutes } from './modules/mail/routes.js';
+import { registerOutboxRoutes } from './modules/outbox/routes.js';
+import { registerNotificationRoutes } from './modules/notifications/routes.js';
+import { registerAnnouncementRoutes } from './modules/announcements/routes.js';
 
 export async function buildApp({ config, pools, logger } = {}) {
     const resolvedConfig = config ?? loadConfig();
@@ -56,9 +61,14 @@ export async function buildApp({ config, pools, logger } = {}) {
     await registerHealth(app);
 
     const authService = createAuthService(resolvedPools, resolvedConfig);
+    const mailService = createMailService(resolvedPools, resolvedConfig);
     await registerAuthRoutes(app, authService);
     await registerPlatformRoutes(app);
-    await registerTenantRoutes(app);
+    await registerMailRoutes(app, mailService);
+    await registerOutboxRoutes(app);
+    await registerNotificationRoutes(app);
+    await registerAnnouncementRoutes(app);
+    await registerTenantRoutes(app, { mailService });
     await registerSystemRoutes(app);
     await registerPlatformRbacRoutes(app);
     await registerAuditRoutes(app);

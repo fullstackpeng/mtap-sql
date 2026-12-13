@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import { buildApp } from './app.js';
 import { createPools, loadConfig } from './config/index.js';
 

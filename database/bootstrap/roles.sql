@@ -27,6 +27,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tenant_api') THEN
         CREATE ROLE tenant_api LOGIN;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'worker_api') THEN
+        CREATE ROLE worker_api LOGIN;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'db_readonly') THEN
         CREATE ROLE db_readonly NOLOGIN;
     END IF;

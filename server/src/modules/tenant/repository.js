@@ -234,7 +234,7 @@ export async function createInvitation(
 ) {
     const { rows } = await pool.query(
         `SELECT api_tenant.create_invitation(
-            $1::bytea, $2::uuid, $3::bigint, $4::text, $5::bigint, $6::bytea, $7::boolean
+            $1::bytea, $2::uuid, $3::bigint, $4::text, $5::bigint, $6::bytea, $7::boolean, $8::text
          ) AS result`,
         [
             accessTokenHash,
@@ -244,7 +244,25 @@ export async function createInvitation(
             body.department_id ?? null,
             tokenHash,
             body.allow_onboarding === true,
+            body.target_email ?? null,
         ],
+    );
+    return rows[0]?.result ?? { ok: false, error: 'INTERNAL_ERROR' };
+}
+
+export async function resendInvitation(
+    pool,
+    accessTokenHash,
+    tenantId,
+    requestId,
+    invitationId,
+    tokenHash,
+) {
+    const { rows } = await pool.query(
+        `SELECT api_tenant.resend_invitation(
+            $1::bytea, $2::uuid, $3::bigint, $4::bigint, $5::bytea
+         ) AS result`,
+        [accessTokenHash, requestId, tenantId, invitationId, tokenHash],
     );
     return rows[0]?.result ?? { ok: false, error: 'INTERNAL_ERROR' };
 }

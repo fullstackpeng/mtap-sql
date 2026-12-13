@@ -1,24 +1,25 @@
 {
-  "name": "mtap-sql-workspace",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "workspaces": [
-    "server",
-    "web-platform",
-    "web-tenant",
-    "packages/*"
-  ],
-  "scripts": {
-    "db:migrate": "node database/scripts/migrate.mjs",
-    "db:seed:dev": "node database/scripts/seed-dev.mjs",
-    "dev:server": "npm run dev -w server",
-    "dev:platform": "npm run dev -w web-platform",
-    "dev:tenant": "npm run dev -w web-tenant",
-    "build": "npm run build -w web-platform && npm run build -w web-tenant",
-    "test": "npm test -w server"
-  },
-  "engines": {
-    "node": ">=22"
-  }
+    "name": "mtap-sql-workspace",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "server",
+        "web-platform",
+        "web-tenant",
+        "packages/*"
+    ],
+    "scripts": {
+        "db:migrate": "node database/scripts/migrate.mjs",
+        "db:seed:dev": "node database/scripts/seed-dev.mjs",
+        "dev:server": "npm run dev -w server",
+        "dev:platform": "npm run dev -w web-platform",
+        "dev:tenant": "npm run dev -w web-tenant",
+        "build": "npm run build -w web-platform && npm run build -w web-tenant",
+        "test": "npm test -w server",
+        "worker": "npm run worker -w server"
+    },
+    "engines": {
+        "node": ">=22"
+    }
 }

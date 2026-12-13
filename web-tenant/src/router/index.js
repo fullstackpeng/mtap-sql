@@ -17,6 +17,7 @@ import DepartmentList from '@/views/DepartmentList.vue';
 import PositionList from '@/views/PositionList.vue';
 import AuditEvents from '@/views/AuditEvents.vue';
 import Onboarding from '@/views/Onboarding.vue';
+import Announcements from '@/views/Announcements.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { hasSessionFlag } from '@/utils/session-flag.js';
 import { resolveView, viewKeys } from './viewMap.js';
@@ -73,6 +74,12 @@ const router = createRouter({
                     name: 'positions',
                     component: PositionList,
                     meta: { title: '岗位管理', permission: 'tenant.organization.positions' },
+                },
+                {
+                    path: 'announcements',
+                    name: 'announcements',
+                    component: Announcements,
+                    meta: { title: '公告', permission: 'tenant.announcements' },
                 },
                 {
                     path: 'roles',

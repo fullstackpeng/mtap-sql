@@ -33,6 +33,7 @@ import {
     moveDepartment,
     replaceMemberRoles,
     replaceRolePermissions,
+    resendInvitation,
     restoreDepartment,
     revokeInvitation,
     restoreRole,
@@ -78,7 +79,7 @@ function requireBearer(request) {
     return tokenDigest(token);
 }
 
-export async function registerTenantRoutes(app) {
+export async function registerTenantRoutes(app, { mailService } = {}) {
     app.get(
         '/api/tenant/tenants',
         { schema: { response: tenantResponseSchema } },
@@ -731,7 +732,83 @@ export async function registerTenantRoutes(app) {
                     tokenDigest(token),
                 ),
             );
-            return ok({ ...result, token }, request.id);
+
+            let emailResult = { queued: false, sent: false, reason: 'MAIL_NOT_ATTEMPTED' };
+            if (result.target_email && mailService) {
+                emailResult = await mailService.queueTenantInvitation({
+                    to: result.target_email,
+                    tenantId: result.tenant_id,
+                    invitationId: result.invitation_id,
+                    tenantName: result.tenant_name,
+                    inviterName: '租户管理员',
+                    token,
+                    expiresAt: result.expires_at,
+                    accountPending: result.account_pending === true,
+                });
+            } else if (!result.target_email) {
+                emailResult = { queued: false, sent: false, reason: 'NO_TARGET_EMAIL' };
+            }
+
+            return ok(
+                {
+                    ...result,
+                    token,
+                    email_sent: emailResult.sent ?? false,
+                    email_queued: emailResult.queued ?? false,
+                    email_reason: emailResult.reason ?? null,
+                },
+                request.id,
+            );
+        },
+    );
+
+    app.post(
+        '/api/tenant/tenants/:tid/invitations/:iid/resend',
+        {
+            schema: {
+                params: invitationParamsSchema,
+                response: tenantResponseSchema,
+            },
+        },
+        async (request) => {
+            const token = createToken();
+            const result = mapResult(
+                await resendInvitation(
+                    app.pools.tenant,
+                    requireBearer(request),
+                    request.params.tid,
+                    request.id,
+                    Number(request.params.iid),
+                    tokenDigest(token),
+                ),
+            );
+
+            let emailResult = { sent: false, reason: 'MAIL_NOT_ATTEMPTED' };
+            if (result.target_email && mailService) {
+                emailResult = await mailService.queueTenantInvitation({
+                    to: result.target_email,
+                    tenantId: result.tenant_id,
+                    invitationId: result.invitation_id,
+                    tenantName: result.tenant_name,
+                    inviterName: '租户管理员',
+                    token,
+                    expiresAt: result.expires_at,
+                    accountPending: result.account_pending === true,
+                });
+            } else if (!result.target_email) {
+                emailResult = { sent: false, reason: 'NO_TARGET_EMAIL' };
+            }
+
+            return ok(
+                {
+                    ...result,
+                    token,
+                    email_sent: emailResult.sent ?? false,
+                    email_queued: emailResult.queued ?? false,
+                    email_reason: emailResult.reason ?? null,
+                },
+                request.id,
+            );
         },
     );
 

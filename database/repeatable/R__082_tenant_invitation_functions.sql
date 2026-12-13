@@ -40,7 +40,8 @@ CREATE OR REPLACE FUNCTION api_tenant.create_invitation(
     p_target_username   TEXT,
     p_department_id     BIGINT,
     p_token_hash        BYTEA,
-    p_allow_onboarding  BOOLEAN DEFAULT FALSE
+    p_allow_onboarding  BOOLEAN DEFAULT FALSE,
+    p_target_email      TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -61,6 +62,7 @@ DECLARE
     v_onboard    JSONB;
     v_created    BOOLEAN := FALSE;
     v_target_identity TEXT;
+    v_target_email TEXT;
 BEGIN
     v_auth := tenant.require_permission(p_access_token_hash, p_tenant_id, 'tenant:invitation:create');
     IF NOT (v_auth->>'ok')::BOOLEAN THEN
@@ -112,6 +114,9 @@ BEGIN
             RETURN jsonb_build_object('ok', false, 'error', 'ONBOARDING_REQUIRED');
         END IF;
         v_target_identity := v_identity.value;
+        SELECT i.value INTO v_target_email
+        FROM auth.identities AS i
+        WHERE i.user_id = v_user.id AND i.kind = 'email' AND i.verified_at IS NOT NULL;
     ELSE
         IF NOT p_allow_onboarding THEN
             RETURN jsonb_build_object('ok', false, 'error', 'TARGET_NOT_FOUND');
@@ -121,7 +126,7 @@ BEGIN
         END IF;
 
         v_onboard := auth.create_pending_account(
-            p_target_username, p_target_username,
+            p_target_username, p_target_username, nullif(btrim(p_target_email), ''),
             (v_auth->>'user_id')::BIGINT, p_request_id
         );
         IF NOT (v_onboard->>'ok')::BOOLEAN THEN
@@ -133,6 +138,7 @@ BEGIN
         END IF;
         v_created := TRUE;
         v_target_identity := lower(btrim(p_target_username));
+        v_target_email := nullif(btrim(p_target_email), '');
     END IF;
 
     SELECT * INTO v_member FROM tenant.members
@@ -196,9 +202,12 @@ BEGIN
     RETURN jsonb_build_object(
         'ok', true,
         'invitation_id', v_invite_id::TEXT,
+        'tenant_id', p_tenant_id::TEXT,
+        'tenant_name', v_tenant.name,
         'target_user_id', v_user.id::TEXT,
         'target_display_name', v_user.display_name,
         'target_identity', v_target_identity,
+        'target_email', v_target_email,
         'department_id', p_department_id::TEXT,
         'account_created', v_created,
         'account_pending', v_user.status = 'pending',
@@ -206,9 +215,9 @@ BEGIN
     );
 END
 $function$;
-ALTER FUNCTION api_tenant.create_invitation(BYTEA, UUID, BIGINT, TEXT, BIGINT, BYTEA, BOOLEAN) OWNER TO tenant_executor;
-REVOKE ALL ON FUNCTION api_tenant.create_invitation(BYTEA, UUID, BIGINT, TEXT, BIGINT, BYTEA, BOOLEAN) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api_tenant.create_invitation(BYTEA, UUID, BIGINT, TEXT, BIGINT, BYTEA, BOOLEAN) TO tenant_api;
+ALTER FUNCTION api_tenant.create_invitation(BYTEA, UUID, BIGINT, TEXT, BIGINT, BYTEA, BOOLEAN, TEXT) OWNER TO tenant_executor;
+REVOKE ALL ON FUNCTION api_tenant.create_invitation(BYTEA, UUID, BIGINT, TEXT, BIGINT, BYTEA, BOOLEAN, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api_tenant.create_invitation(BYTEA, UUID, BIGINT, TEXT, BIGINT, BYTEA, BOOLEAN, TEXT) TO tenant_api;
 
 
 CREATE OR REPLACE FUNCTION api_tenant.list_invitations(

@@ -62,6 +62,24 @@
 | --- | --- | --- |
 | `create_tenant` | `p_access_token_hash BYTEA, p_request_id UUID, p_code TEXT, p_name TEXT, p_owner_user_id BIGINT, p_invite_token_hash BYTEA, p_core_plan_version_id BIGINT, p_description TEXT DEFAULT NULL, p_timezone TEXT DEFAULT 'UTC', p_locale TEXT DEFAULT 'zh-CN'` | `{ok, tenant?, core_subscription?, error?}` |
 | `get_me` | `p_access_token_hash BYTEA, p_request_id UUID` | `{ok, member?:{id,user_id,status}, permissions?:TEXT[], error?}` |
+| `get_mail_settings` | `p_access_token_hash BYTEA, p_request_id UUID` | `{ok, enabled, smtp_host, smtp_port, smtp_secure, smtp_user, has_secret, from_name, from_address, reply_to, tenant_app_url, last_test_at, last_test_status, last_test_error, version, updated_at, error?}` |
+| `update_mail_settings` | `p_access_token_hash BYTEA, p_request_id UUID, p_enabled BOOLEAN, p_smtp_host TEXT, p_smtp_port INTEGER, p_smtp_secure BOOLEAN, p_smtp_user TEXT, p_from_name TEXT, p_from_address TEXT, p_reply_to TEXT, p_tenant_app_url TEXT, p_secret_ciphertext BYTEA, p_clear_secret BOOLEAN, p_version INTEGER` | `{ok, version?, error?}` |
+| `record_mail_test` | `p_access_token_hash BYTEA, p_request_id UUID, p_status TEXT, p_error_code TEXT` | `{ok, error?}` |
+| `list_outbox_events` | `p_access_token_hash BYTEA, p_request_id UUID, p_limit INTEGER, p_offset INTEGER, p_status TEXT, p_event_type TEXT` | `{ok, items, total, limit, offset, error?}` |
+| `get_outbox_event` | `p_access_token_hash BYTEA, p_request_id UUID, p_event_id UUID` | `{ok, event, attempts, error?}` |
+| `replay_outbox_event` | `p_access_token_hash BYTEA, p_request_id UUID, p_event_id UUID, p_reason TEXT` | `{ok, event_id?, status?, error?}` |
+| `get_outbox_stats` | `p_access_token_hash BYTEA, p_request_id UUID` | `{ok, pending?, processing?, succeeded?, dead?, oldest_dead_at?, latest_dead_at?, error?}` |
+| `list_notifications` | `p_access_token_hash BYTEA, p_request_id UUID, p_limit INTEGER, p_offset INTEGER, p_unread_only BOOLEAN, p_include_archived BOOLEAN` | `{ok, items, total, unread, limit, offset, error?}` |
+| `count_unread_notifications` | `p_access_token_hash BYTEA, p_request_id UUID` | `{ok, unread, error?}` |
+| `mark_notification_read` / `archive_notification` | `p_access_token_hash BYTEA, p_request_id UUID, p_notification_id BIGINT` | `{ok, notification_id?, error?}` |
+| `mark_notifications_read_all` | `p_access_token_hash BYTEA, p_request_id UUID, p_until_id BIGINT` | `{ok, marked, error?}` |
+| `list_announcements` / `create_announcement` / `update_announcement` | 平台公告管理 | `{ok, items?, announcement_id?, version?, error?}` |
+| `publish_announcement` / `withdraw_announcement` | 平台公告状态 | `{ok, announcement_id?, status?, version?, error?}` |
+| `list_platform_announcements` / `mark_announcement_read` | 平台公告阅读与已读 | `{ok, items?, error?}` |
+| `get_announcement_stats` | 平台公告阅读统计 | `{ok, announcement_id?, title?, audience?, status?, platform_read_count?, tenant_read_count?, tenant_stats?, error?}` |
+| `export_announcement_reads` | `p_access_token_hash BYTEA, p_request_id UUID, p_announcement_id BIGINT` | `{ok, announcement_id?, title?, total?, rows?, error?}` |
+| `cleanup_announcements` | `p_access_token_hash BYTEA, p_request_id UUID` | `{ok, platform_deleted?, tenant_deleted?, cutoff?, error?}` |
+| `send_announcement_email` | `p_access_token_hash BYTEA, p_request_id UUID, p_announcement_id BIGINT` | `{ok, queued?, error?}` |
 | `list_tenants` | `p_access_token_hash BYTEA, p_request_id UUID, p_limit INTEGER DEFAULT 20, p_cursor BIGINT DEFAULT NULL, p_status TEXT DEFAULT NULL, p_keyword TEXT DEFAULT NULL, p_offset INTEGER DEFAULT 0` | `{ok, items?:[{id,code,name,status,owner_member_id,created_at}], total?:TEXT, limit?:INTEGER, offset?:INTEGER, next_cursor?:TEXT, error?}` |
 
 ### api_platform（产品与套餐）
@@ -167,14 +185,24 @@
 | `list_member_positions` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_member_id BIGINT` |
 | `set_member_positions` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_member_id BIGINT, p_positions JSONB, p_version INTEGER` |
 | `list_rbac_events` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_limit INTEGER, p_offset INTEGER` |
-| `create_invitation` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_target_username TEXT, p_department_id BIGINT, p_token_hash BYTEA, p_allow_onboarding BOOLEAN DEFAULT FALSE` |
+| `create_invitation` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_target_username TEXT, p_department_id BIGINT, p_token_hash BYTEA, p_allow_onboarding BOOLEAN DEFAULT FALSE, p_target_email TEXT DEFAULT NULL` |
 | `list_invitations` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_limit INTEGER, p_offset INTEGER, p_status TEXT` |
+| `resend_invitation` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_invitation_id BIGINT, p_token_hash BYTEA` |
 | `revoke_invitation` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_invitation_id BIGINT` |
 | `get_ownership` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT` |
 | `initiate_ownership_transfer` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_to_member_id BIGINT` |
 | `accept_ownership_transfer` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT` |
 | `cancel_ownership_transfer` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT` |
 | `list_audit_events` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_from TIMESTAMPTZ, p_to TIMESTAMPTZ, p_event_type TEXT, p_outcome TEXT, p_limit INTEGER, p_cursor_created TIMESTAMPTZ, p_cursor_source TEXT, p_cursor_id TEXT` |
+| `list_notifications` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_limit INTEGER, p_offset INTEGER, p_unread_only BOOLEAN, p_include_archived BOOLEAN` |
+| `count_unread_notifications` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT` |
+| `mark_notification_read` / `archive_notification` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_notification_id BIGINT` |
+| `mark_notifications_read_all` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_until_id BIGINT` |
+| `list_announcements` / `mark_announcement_read` | 租户公告阅读与已读 |
+| `list_tenant_announcements` / `create_tenant_announcement` / `update_tenant_announcement` | 租户公告管理 |
+| `publish_tenant_announcement` / `withdraw_tenant_announcement` | 租户公告状态 |
+| `export_tenant_announcement_reads` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_announcement_id BIGINT` |
+| `send_tenant_announcement_email` | `p_access_token_hash BYTEA, p_request_id UUID, p_tenant_id BIGINT, p_announcement_id BIGINT` |
 
 ### api_tenant
 
@@ -199,8 +227,27 @@
 | `tenant.record_organization_event(...)` | `tenant_executor` | 写入租户组织审计事件 |
 | `tenant.session_recently_authenticated(BIGINT, INTEGER)` | `tenant_executor` | 判断会话是否在指定分钟内完成完整认证 |
 | `tenant.consume_member_invitation(BIGINT, BIGINT, UUID)` | `tenant_executor` | 消费邀请、成员配额、默认角色与激活成员 |
-| `auth.create_pending_account(TEXT, TEXT, BIGINT, UUID)` | `auth_executor` | 创建待激活全局账号 |
 | `auth.register_account_onboarding(BIGINT, BIGINT, BYTEA, TIMESTAMPTZ, UUID)` | `auth_executor` | 登记邀请链接对应的开户记录 |
+| `auth.create_pending_account(TEXT, TEXT, TEXT, BIGINT, UUID)` | `auth_executor` | 创建待激活全局账号并可写入未验证邮箱 |
+| `system.get_mail_settings()` | `db_owner` | 内部读取完整 SMTP 配置与授权码密文 |
+| `system.allow_mail_send(BIGINT, TEXT)` | `db_owner` | 检查租户与收件人邮件发送频率 |
+| `system.record_mail_send(BIGINT, BIGINT, TEXT, TEXT, TEXT, TEXT, BIGINT)` | `db_owner` | 记录邮件发送结果 |
+| `system.create_platform_notification(...)` | `db_owner` | 创建平台站内通知 |
+| `system.create_tenant_notification(...)` | `db_owner` | 创建租户站内通知 |
+| `system.notify_outbox_dead(...)` | `db_owner` | Outbox 死信时通知具备队列查看权限的平台成员 |
+| `system.tenant_visible_platform_announcements(BIGINT, BIGINT)` | `db_owner` | 租户可见平台公告投影 |
+| `system.announcement_tenant_read_stats(BIGINT)` | `db_owner` | 平台公告租户阅读聚合 |
+| `system.cleanup_announcements(INTEGER, INTEGER)` | `db_owner` | 清理超保留期公告 |
+| `system.announcement_read_details(BIGINT, INTEGER)` | `db_owner` | 平台公告阅读明细投影 |
+| `system.enqueue_announcement_email_jobs(BIGINT, BIGINT, BIGINT)` | `db_owner` | 公告邮件入队 |
+| `system.validate_announcement_email(BIGINT, BIGINT, BIGINT)` | `db_owner` | Worker 校验公告邮件仍可发送 |
+| `system.enqueue_event(UUID, TEXT, TEXT, JSONB, TIMESTAMPTZ, INTEGER)` | `db_owner` | Outbox 入队 |
+| `system.claim_outbox_events(INTEGER, INTEGER)` | `db_owner` | 带租约领取待处理事件 |
+| `system.claim_outbox_events_for_type(INTEGER, INTEGER, TEXT)` | `db_owner` | Worker 按事件类型领取事件 |
+| `system.complete_outbox_event(UUID, UUID, TEXT, TEXT)` | `db_owner` | 完成、重试或标记死信 |
+| `system.recover_expired_outbox_events(INTEGER)` | `db_owner` | 回收过期租约 |
+| `system.validate_invitation_token(BIGINT, BYTEA)` | `db_owner` | Worker 发送前校验邀请令牌 |
+| `auth.rotate_account_onboarding_token(BIGINT, BIGINT, BYTEA, TIMESTAMPTZ)` | `auth_executor` | 重发邀请时轮换开户令牌 |
 
 ### 契约决策
 

@@ -47,3 +47,7 @@ export function cancelOwnershipTransfer(tenantId) {
 export function listAuditEvents(tenantId, params = {}) {
     return http.get(`/tenant/tenants/${tenantId}/audit-events`, { params });
 }
+
+export function resendInvitation(tenantId, invitationId) {
+    return http.post(`/tenant/tenants/${tenantId}/invitations/${invitationId}/resend`);
+}

@@ -134,16 +134,26 @@
                 <el-table-column label="过期时间" min-width="160">
                     <template #default="{ row }">{{ formatDateTime(row.expires_at) || '-' }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="100">
+                <el-table-column label="操作" width="150">
                     <template #default="{ row }">
-                        <el-button
-                            v-if="row.status === 'pending' && canRevokeInvitation"
-                            link
-                            type="danger"
-                            @click="revokeRow(row)"
-                        >
-                            撤销
-                        </el-button>
+                        <template v-if="row.status === 'pending'">
+                            <el-button
+                                v-if="canInvite"
+                                link
+                                type="primary"
+                                @click="resendRow(row)"
+                            >
+                                重发
+                            </el-button>
+                            <el-button
+                                v-if="canRevokeInvitation"
+                                link
+                                type="danger"
+                                @click="revokeRow(row)"
+                            >
+                                撤销
+                            </el-button>
+                        </template>
                         <span v-else class="muted">-</span>
                     </template>
                 </el-table-column>
@@ -168,6 +178,15 @@
                         v-model="inviteForm.target_username"
                         placeholder="已有全局账号的用户名或已验证邮箱"
                     />
+                </el-form-item>
+                <el-form-item label="邮箱">
+                    <el-input
+                        v-model="inviteForm.target_email"
+                        placeholder="用于发送邀请邮件，已有账号可留空使用账号已验证邮箱"
+                    />
+                    <div class="form-hint">
+                        新账号建议填写邮箱；邮件链接用于激活账号和接受邀请。
+                    </div>
                 </el-form-item>
                 <el-form-item label="部门">
                     <el-tree-select
@@ -199,10 +218,27 @@
 
         <el-dialog v-model="inviteResultVisible" title="邀请已创建" width="620px">
             <el-alert
+                v-if="inviteResult?.email_sent"
                 type="success"
                 :closable="false"
                 show-icon
-                title="邀请链接仅显示一次，请复制后发送给被邀请人。"
+                :title="`邀请邮件已发送至 ${inviteResult.target_email}`"
+                class="invite-result-hint"
+            />
+            <el-alert
+                v-else-if="inviteResult?.email_queued"
+                type="success"
+                :closable="false"
+                show-icon
+                :title="`邀请邮件已加入发送队列（${inviteResult.target_email || '收件邮箱'}）。`"
+                class="invite-result-hint"
+            />
+            <el-alert
+                v-else
+                type="warning"
+                :closable="false"
+                show-icon
+                :title="`邀请邮件未发送（${inviteResult?.email_reason || 'NO_TARGET_EMAIL'}），请复制链接手动发送。`"
                 class="invite-result-hint"
             />
             <el-alert
@@ -299,6 +335,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import {
     createInvitation,
     listInvitations,
+    resendInvitation,
     revokeInvitation,
 } from '@/api/tenant';
 import { useAuthStore } from '@/stores/auth.js';
@@ -350,7 +387,7 @@ export default {
             invitationLoading: false,
             inviteVisible: false,
             inviteSaving: false,
-            inviteForm: { target_username: '', department_id: '', allow_onboarding: false },
+            inviteForm: { target_username: '', target_email: '', department_id: '', allow_onboarding: false },
             inviteResultVisible: false,
             inviteResult: null,
         };
@@ -491,7 +528,12 @@ export default {
             this.loadInvitations();
         },
         openInvite() {
-            this.inviteForm = { target_username: '', department_id: '', allow_onboarding: false };
+            this.inviteForm = {
+                target_username: '',
+                target_email: '',
+                department_id: '',
+                allow_onboarding: false,
+            };
             this.inviteVisible = true;
         },
         async submitInvite() {
@@ -503,6 +545,7 @@ export default {
             try {
                 const response = await createInvitation(this.tenantId(), {
                     target_username: this.inviteForm.target_username.trim(),
+                    target_email: this.inviteForm.target_email.trim() || null,
                     department_id: this.inviteForm.department_id || null,
                     allow_onboarding: this.inviteForm.allow_onboarding === true,
                 });
@@ -519,6 +562,21 @@ export default {
                 ElMessage.error(error.response?.data?.code ?? '邀请签发失败');
             } finally {
                 this.inviteSaving = false;
+            }
+        },
+        async resendRow(row) {
+            try {
+                const response = await resendInvitation(this.tenantId(), row.id);
+                const result = response.data.data;
+                if (!result.ok) {
+                    ElMessage.error(result.error ?? '重发失败');
+                    return;
+                }
+                this.inviteResult = result;
+                this.inviteResultVisible = true;
+                await this.loadInvitations();
+            } catch (error) {
+                ElMessage.error(error.response?.data?.code ?? '重发失败');
             }
         },
         async revokeRow(row) {

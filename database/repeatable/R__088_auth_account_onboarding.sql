@@ -4,6 +4,7 @@
 CREATE OR REPLACE FUNCTION auth.create_pending_account(
     p_username     TEXT,
     p_display_name TEXT,
+    p_email        TEXT,
     p_actor_user_id BIGINT,
     p_request_id   UUID
 )
@@ -13,9 +14,10 @@ SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
-    v_norm TEXT;
-    v_name TEXT;
-    v_id   BIGINT;
+    v_norm  TEXT;
+    v_email TEXT;
+    v_name  TEXT;
+    v_id    BIGINT;
 BEGIN
     IF p_username IS NULL
        OR p_username !~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$' THEN
@@ -26,6 +28,19 @@ BEGIN
     v_name := coalesce(nullif(btrim(p_display_name), ''), p_username);
     IF char_length(v_name) NOT BETWEEN 1 AND 100 THEN
         RETURN jsonb_build_object('ok', false, 'error', 'INVALID_ARGUMENT');
+    END IF;
+
+    IF p_email IS NOT NULL AND btrim(p_email) <> '' THEN
+        v_email := lower(btrim(p_email));
+        IF v_email !~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'INVALID_ARGUMENT');
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM auth.identities AS i
+            WHERE i.kind = 'email' AND i.normalized_value = v_email
+        ) THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'IDENTITY_CONFLICT');
+        END IF;
     END IF;
 
     IF EXISTS (
@@ -42,23 +57,30 @@ BEGIN
     INSERT INTO auth.identities (user_id, kind, value, normalized_value)
     VALUES (v_id, 'username', v_norm, v_norm);
 
+    IF v_email IS NOT NULL THEN
+        INSERT INTO auth.identities (user_id, kind, value, normalized_value)
+        VALUES (v_id, 'email', v_email, v_email);
+    END IF;
+
     INSERT INTO audit.security_events
         (user_id, event_type, outcome, audience, request_id, details, created_at)
     VALUES
         (p_actor_user_id, 'auth.account.create_pending', 'success', 'tenant', p_request_id,
-         jsonb_build_object('user_id', v_id::TEXT, 'username', v_norm), clock_timestamp());
+         jsonb_build_object('user_id', v_id::TEXT, 'username', v_norm, 'email', v_email),
+         clock_timestamp());
 
     RETURN jsonb_build_object(
         'ok', true,
         'user_id', v_id::TEXT,
         'username', v_norm,
+        'email', v_email,
         'display_name', v_name
     );
 END
 $function$;
-ALTER FUNCTION auth.create_pending_account(TEXT, TEXT, BIGINT, UUID) OWNER TO auth_executor;
-REVOKE ALL ON FUNCTION auth.create_pending_account(TEXT, TEXT, BIGINT, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION auth.create_pending_account(TEXT, TEXT, BIGINT, UUID) TO tenant_executor;
+ALTER FUNCTION auth.create_pending_account(TEXT, TEXT, TEXT, BIGINT, UUID) OWNER TO auth_executor;
+REVOKE ALL ON FUNCTION auth.create_pending_account(TEXT, TEXT, TEXT, BIGINT, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION auth.create_pending_account(TEXT, TEXT, TEXT, BIGINT, UUID) TO tenant_executor;
 
 
 CREATE OR REPLACE FUNCTION auth.register_account_onboarding(
@@ -199,6 +221,10 @@ BEGIN
     SET status = 'completed', completed_at = v_now
     WHERE id = v_onboarding.id;
 
+    UPDATE auth.identities
+    SET verified_at = v_now, updated_at = v_now
+    WHERE user_id = v_user.id AND kind = 'email' AND verified_at IS NULL;
+
     PERFORM tenant.set_onboarding_member_name(
         (v_result->>'tenant_id')::BIGINT, v_user.id, v_name
     );
@@ -215,6 +241,10 @@ BEGIN
         'username', (
             SELECT i.value FROM auth.identities AS i
             WHERE i.user_id = v_user.id AND i.kind = 'username'
+        ),
+        'email', (
+            SELECT i.value FROM auth.identities AS i
+            WHERE i.user_id = v_user.id AND i.kind = 'email'
         ),
         'display_name', v_name
     );

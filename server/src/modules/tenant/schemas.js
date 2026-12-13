@@ -251,6 +251,7 @@ export const invitationCreateBodySchema = {
         target_username: { type: 'string', minLength: 1, maxLength: 254 },
         department_id: { type: ['string', 'null'], pattern: '^[1-9][0-9]*$' },
         allow_onboarding: { type: 'boolean' },
+        target_email: { type: ['string', 'null'], maxLength: 254 },
     },
 };
 

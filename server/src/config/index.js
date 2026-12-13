@@ -1,4 +1,11 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(configDir, '../../../.env'), quiet: true });
+dotenv.config({ path: path.resolve(configDir, '../../.env'), override: true, quiet: true });
 
 const { Pool } = pg;
 
@@ -6,6 +13,7 @@ const defaultDatabaseUrl = {
     auth: 'postgres://auth_api@127.0.0.1:5432/mtap-sql',
     platform: 'postgres://platform_api@127.0.0.1:5432/mtap-sql',
     tenant: 'postgres://tenant_api@127.0.0.1:5432/mtap-sql',
+    worker: 'postgres://worker_api@127.0.0.1:5432/mtap-sql',
 };
 
 export function loadConfig(env = process.env) {
@@ -20,6 +28,10 @@ export function loadConfig(env = process.env) {
         nodeEnv,
         cookieSecure: nodeEnv === 'production',
         origins,
+        mail: {
+            settingsKey: env.MAIL_SETTINGS_KEY ?? null,
+            disabled: env.MAIL_SEND_DISABLED === 'true',
+        },
         webauthn: {
             rpID: env.WEBAUTHN_RP_ID ?? new URL(origins.platform).hostname,
             rpName: env.WEBAUTHN_RP_NAME ?? 'mtap-sql',
@@ -30,6 +42,7 @@ export function loadConfig(env = process.env) {
             auth: env.DATABASE_AUTH_URL ?? defaultDatabaseUrl.auth,
             platform: env.DATABASE_PLATFORM_URL ?? defaultDatabaseUrl.platform,
             tenant: env.DATABASE_TENANT_URL ?? defaultDatabaseUrl.tenant,
+            worker: env.DATABASE_WORKER_URL ?? defaultDatabaseUrl.worker,
         },
     };
 }
@@ -49,5 +62,6 @@ export function createPools(config) {
         auth: build(config.database.auth, 'saas-auth'),
         platform: build(config.database.platform, 'saas-platform'),
         tenant: build(config.database.tenant, 'saas-tenant'),
+        worker: build(config.database.worker, 'saas-worker'),
     };
 }

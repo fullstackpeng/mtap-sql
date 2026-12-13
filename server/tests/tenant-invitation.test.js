@@ -6,6 +6,7 @@ import { createPools, loadConfig } from '../src/config/index.js';
 
 const { Client } = pg;
 const enabled = Boolean(process.env.DEV_PASSWORD);
+process.env.MAIL_SEND_DISABLED = 'true';
 
 async function login(app, username, audience) {
     const response = await app.inject({
@@ -111,6 +112,15 @@ test('租户成员邀请签发、撤销、接受与配额消费', { skip: !enabl
         assert.equal(pending.status, 'pending');
         assert.equal(pending.target_username, 'devmember');
 
+        const resent = await call(
+            'POST',
+            `/api/tenant/tenants/${tenantId}/invitations/${invitationId}/resend`,
+            adminToken,
+        );
+        assert.equal(resent.statusCode, 200, resent.body);
+        assert.equal(resent.json().data.ok, true);
+        assert.notEqual(resent.json().data.token, created.json().data.token);
+
         const revoked = await call(
             'DELETE',
             `/api/tenant/tenants/${tenantId}/invitations/${invitationId}`,
@@ -124,7 +134,7 @@ test('租户成员邀请签发、撤销、接受与配额消费', { skip: !enabl
             method: 'POST',
             url: '/api/auth/tenant-invitations/accept',
             headers: { authorization: `Bearer ${memberToken}` },
-            payload: { token: created.json().data.token },
+            payload: { token: resent.json().data.token },
         });
         assert.equal(revokedAccept.statusCode, 409, revokedAccept.body);
         assert.equal(revokedAccept.json().code, 'INVITATION_UNAVAILABLE');
@@ -188,6 +198,10 @@ test('租户成员邀请签发、撤销、接受与配额消费', { skip: !enabl
         assert.ok(
             events.rows.some((row) => row.event_code === 'invitation.create'),
             'invitation.create event should exist',
+        );
+        assert.ok(
+            events.rows.some((row) => row.event_code === 'invitation.resend'),
+            'invitation.resend event should exist',
         );
         assert.ok(
             events.rows.some((row) => row.event_code === 'invitation.accept'),

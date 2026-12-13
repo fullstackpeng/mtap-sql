@@ -70,7 +70,9 @@
                     >
                         <AppIcon :name="isFullscreen ? 'fullscreenExit' : 'fullscreen'" />
                     </el-button>
-                    <el-button text class="icon-button" @click="notReady('通知')"><AppIcon name="bell" /></el-button>
+                    <el-badge :value="unreadNotifications" :max="99" :hidden="unreadNotifications === 0" class="bell-badge">
+                        <el-button text class="icon-button" @click="openNotifications"><AppIcon name="bell" /></el-button>
+                    </el-badge>
                     <el-dropdown trigger="click" @command="onUserCommand">
                         <el-avatar :size="28" class="avatar avatar-menu" :title="`${auth.user?.display_name ?? '账号'} 菜单`">
                             {{ initial }}
@@ -99,6 +101,7 @@
             </el-main>
         </el-container>
         <ReauthDialog ref="reauthDialog" />
+        <NotificationDrawer ref="notificationDrawer" @changed="onNotificationsChanged" />
     </el-container>
 </template>
 
@@ -106,17 +109,21 @@
 import { ElMessage } from 'element-plus';
 import AppIcon from '@/components/AppIcon.vue';
 import MenuTree from '@/components/MenuTree.vue';
+import NotificationDrawer from '@/components/NotificationDrawer.vue';
 import ReauthDialog from '@/components/ReauthDialog.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { preferences, savePreferences } from '@/utils/preferences.js';
+import { getUnreadCount } from '@/api/notifications';
 
 export default {
     name: 'AppLayout',
-    components: { AppIcon, MenuTree, ReauthDialog },
+    components: { AppIcon, MenuTree, ReauthDialog, NotificationDrawer },
     data() {
         return {
             auth: useAuthStore(),
             isFullscreen: false,
+            unreadNotifications: 0,
+            notificationTimer: null,
         };
     },
     computed: {
@@ -139,15 +146,35 @@ export default {
     mounted() {
         document.addEventListener('fullscreenchange', this.onFullscreenChange);
         window.addEventListener('auth:reauth-required', this.onReauthRequired);
+        this.loadUnreadNotifications();
+        this.notificationTimer = window.setInterval(() => this.loadUnreadNotifications(), 60000);
         this.onFullscreenChange();
     },
     beforeUnmount() {
         document.removeEventListener('fullscreenchange', this.onFullscreenChange);
         window.removeEventListener('auth:reauth-required', this.onReauthRequired);
+        if (this.notificationTimer) {
+            window.clearInterval(this.notificationTimer);
+            this.notificationTimer = null;
+        }
     },
     methods: {
         onReauthRequired() {
             this.$refs.reauthDialog?.open();
+        },
+        async loadUnreadNotifications() {
+            try {
+                const response = await getUnreadCount();
+                this.unreadNotifications = Number(response.data.data.unread ?? 0);
+            } catch {
+                this.unreadNotifications = 0;
+            }
+        },
+        openNotifications() {
+            this.$refs.notificationDrawer?.open();
+        },
+        onNotificationsChanged(unread) {
+            this.unreadNotifications = Number(unread ?? 0);
         },
         notReady(name) {
             ElMessage.info(`${name}暂未实现`);
