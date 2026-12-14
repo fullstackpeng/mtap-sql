@@ -2,6 +2,11 @@ import { createPools, loadConfig } from './config/index.js';
 import { createMailService } from './modules/mail/service.js';
 import { decryptMailSecret } from './modules/mail/crypto.js';
 import { outboxRepository } from './modules/outbox/repository.js';
+import {
+    failAnnouncementExportJob,
+    processAnnouncementExportJob,
+} from './modules/exports/worker.js';
+import { cleanupExportJobs } from './modules/exports/cleanup.js';
 
 const config = loadConfig();
 const pools = createPools(config);
@@ -25,6 +30,21 @@ async function complete(event, outcome, errorCode) {
 }
 
 async function processEvent(event) {
+    if (event.event_type === 'announcement.export') {
+        const payload = event.payload ?? {};
+        const jobId = Number(payload.job_id);
+        try {
+            const result = await processAnnouncementExportJob(pools, config, jobId);
+            console.log(`[worker] export job ${jobId} ready: ${result.file_name}`);
+            await complete(event, 'succeeded', null);
+        } catch (error) {
+            const code = error?.code ?? 'EXPORT_FAILED';
+            await failAnnouncementExportJob(pools, jobId, code);
+            await complete(event, 'retry', code);
+        }
+        return;
+    }
+
     if (event.event_type === 'email.announcement') {
         const payload = event.payload ?? {};
         try {
@@ -138,6 +158,7 @@ async function loop() {
             if (Date.now() - lastCleanupAt > 24 * 60 * 60 * 1000) {
                 lastCleanupAt = Date.now();
                 await cleanupAnnouncements();
+                await cleanupExportJobs(pools, config);
             }
             await outboxRepository.recover(pools.worker, 50);
             const claimedInvites = await outboxRepository.claimForType(
@@ -152,9 +173,16 @@ async function loop() {
                 120,
                 'email.announcement',
             );
+            const claimedExports = await outboxRepository.claimForType(
+                pools.worker,
+                10,
+                120,
+                'announcement.export',
+            );
             const events = [
                 ...(claimedInvites.events ?? []),
                 ...(claimedAnnouncements.events ?? []),
+                ...(claimedExports.events ?? []),
             ];
             processed = events.length;
             for (const event of events) {

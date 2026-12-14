@@ -64,6 +64,7 @@ import {
     markAllNotificationsRead,
     markNotificationRead,
 } from '@/api/notifications';
+import { downloadPlatformFile } from '@/api/files';
 import { formatDateTime } from '@/utils/format.js';
 
 export default {
@@ -146,10 +147,40 @@ export default {
             }
         },
         openAction(item) {
+            if (item.action_type === 'announcement.export') {
+                this.downloadExport(item);
+                return;
+            }
             if (item.action_type === 'platform.outbox') {
                 this.visible = false;
                 this.$router.push({ name: 'outbox' });
             }
+        },
+        async downloadExport(item) {
+            const data =
+                typeof item.action_data === 'string'
+                    ? JSON.parse(item.action_data || '{}')
+                    : item.action_data ?? {};
+            if (!data.file_id) {
+                this.visible = false;
+                this.$router.push({ name: 'announcements' });
+                return;
+            }
+            try {
+                const response = await downloadPlatformFile(data.file_id);
+                this.downloadBlob(data.file_name || 'announcement-reads.csv', response.data);
+                if (!item.read_at) await this.markRead(item);
+            } catch (error) {
+                ElMessage.error(error.response?.data?.code ?? '导出文件已过期或下载失败');
+            }
+        },
+        downloadBlob(filename, blob) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(url);
         },
     },
 };

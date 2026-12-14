@@ -34,7 +34,8 @@ BEGIN
             'expires_at', CASE WHEN a.expires_at IS NULL THEN NULL
                                ELSE to_char(a.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
             'read_at', CASE WHEN r.member_id IS NULL THEN NULL
-                            ELSE to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END
+                            ELSE to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
+            'attachments', system.tenant_announcement_attachments_json(a.tenant_id, a.id)
         ) ORDER BY a.publish_at DESC, a.id DESC
     ), '[]'::JSONB)
     INTO v_tenant
@@ -166,9 +167,14 @@ BEGIN
             'expires_at', CASE WHEN a.expires_at IS NULL THEN NULL
                                ELSE to_char(a.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
             'version', a.version,
+            'attachments', system.tenant_announcement_attachments_json(a.tenant_id, a.id),
             'read_count', (
                 SELECT count(*) FROM system.tenant_announcement_receipts AS r
                 WHERE r.tenant_id = a.tenant_id AND r.announcement_id = a.id
+            ),
+            'member_count', (
+                SELECT count(*) FROM tenant.members AS m
+                WHERE m.tenant_id = a.tenant_id AND m.status = 'active'
             ),
             'created_at', to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) ORDER BY a.created_at DESC, a.id DESC

@@ -72,6 +72,63 @@ export const announcementRepository = {
             [hash, requestId, id],
         );
     },
+    statsTenant(pool, hash, tenantId, requestId, id) {
+        return call(
+            pool,
+            `SELECT api_tenant.get_tenant_announcement_stats(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint
+             ) AS result`,
+            [hash, requestId, tenantId, id],
+        );
+    },
+    createPlatformExport(pool, hash, requestId, id) {
+        return call(
+            pool,
+            'SELECT api_platform.create_announcement_export($1::bytea, $2::uuid, $3::bigint) AS result',
+            [hash, requestId, id],
+        );
+    },
+    getPlatformExport(pool, hash, requestId, jobId) {
+        return call(
+            pool,
+            'SELECT api_platform.get_announcement_export($1::bytea, $2::uuid, $3::bigint) AS result',
+            [hash, requestId, jobId],
+        );
+    },
+    createTenantExport(pool, hash, tenantId, requestId, id) {
+        return call(
+            pool,
+            `SELECT api_tenant.create_tenant_announcement_export(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint
+             ) AS result`,
+            [hash, requestId, tenantId, id],
+        );
+    },
+    getTenantExport(pool, hash, tenantId, requestId, jobId) {
+        return call(
+            pool,
+            `SELECT api_tenant.get_tenant_announcement_export(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint
+             ) AS result`,
+            [hash, requestId, tenantId, jobId],
+        );
+    },
+    emailStatsPlatform(pool, hash, requestId, id) {
+        return call(
+            pool,
+            'SELECT api_platform.get_announcement_email_stats($1::bytea, $2::uuid, $3::bigint) AS result',
+            [hash, requestId, id],
+        );
+    },
+    emailStatsTenant(pool, hash, tenantId, requestId, id) {
+        return call(
+            pool,
+            `SELECT api_tenant.get_tenant_announcement_email_stats(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint
+             ) AS result`,
+            [hash, requestId, tenantId, id],
+        );
+    },
     sendEmailPlatform(pool, hash, requestId, id) {
         return call(
             pool,

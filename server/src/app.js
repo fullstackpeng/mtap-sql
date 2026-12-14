@@ -1,4 +1,5 @@
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import Fastify, { LogController } from 'fastify';
 import { createPools, loadConfig } from './config/index.js';
 import { registerDb } from './plugins/db.js';
@@ -21,6 +22,8 @@ import { registerMailRoutes } from './modules/mail/routes.js';
 import { registerOutboxRoutes } from './modules/outbox/routes.js';
 import { registerNotificationRoutes } from './modules/notifications/routes.js';
 import { registerAnnouncementRoutes } from './modules/announcements/routes.js';
+import { registerFileRoutes } from './modules/files/routes.js';
+import { createFileService } from './modules/files/service.js';
 
 export async function buildApp({ config, pools, logger } = {}) {
     const resolvedConfig = config ?? loadConfig();
@@ -53,6 +56,14 @@ export async function buildApp({ config, pools, logger } = {}) {
     });
 
     await app.register(cookie);
+    await app.register(multipart, {
+        defParamCharset: 'utf8',
+        limits: {
+            fileSize: resolvedConfig.files.maxBytes,
+            files: 1,
+            fields: 5,
+        },
+    });
     await registerSecurity(app, resolvedConfig);
     await registerDb(app, resolvedPools);
     await registerRequestContext(app);
@@ -62,9 +73,11 @@ export async function buildApp({ config, pools, logger } = {}) {
 
     const authService = createAuthService(resolvedPools, resolvedConfig);
     const mailService = createMailService(resolvedPools, resolvedConfig);
+    const fileService = createFileService(resolvedPools, resolvedConfig);
     await registerAuthRoutes(app, authService);
     await registerPlatformRoutes(app);
     await registerMailRoutes(app, mailService);
+    await registerFileRoutes(app, fileService);
     await registerOutboxRoutes(app);
     await registerNotificationRoutes(app);
     await registerAnnouncementRoutes(app);

@@ -10,6 +10,10 @@ export function markAnnouncementRead(id) { return http.post(`/platform/announcem
 
 export function getAnnouncementStats(id) { return http.get(`/platform/announcements/${id}/stats`); }
 
+export function createAnnouncementExport(id) { return http.post(`/platform/announcements/${id}/exports`); }
+export function getAnnouncementExport(jobId) { return http.get(`/platform/announcement-exports/${jobId}`); }
+export function getAnnouncementEmailStats(id) { return http.get(`/platform/announcements/${id}/email-stats`); }
+
 export function exportAnnouncementReads(id) { return http.get(`/platform/announcements/${id}/read-details`); }
 export function cleanupAnnouncements() { return http.post('/platform/announcements/cleanup'); }
 

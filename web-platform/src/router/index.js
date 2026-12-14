@@ -23,6 +23,7 @@ import Settings from '@/views/Settings.vue';
 import SubscriptionList from '@/views/SubscriptionList.vue';
 import Entitlements from '@/views/Entitlements.vue';
 import MailSettings from '@/views/MailSettings.vue';
+import FileStorage from '@/views/FileStorage.vue';
 import OutboxList from '@/views/OutboxList.vue';
 import Announcements from '@/views/Announcements.vue';
 import { useAuthStore } from '@/stores/auth.js';
@@ -95,6 +96,7 @@ const router = createRouter({
                 { path: 'settings', name: 'settings', component: Settings, meta: { title: '系统设置' } },
                 { path: 'dictionaries', name: 'dictionaries', component: Dictionaries, meta: { title: '数据字典' } },
                 { path: 'mail-settings', name: 'mail-settings', component: MailSettings, meta: { title: '邮件设置', permission: 'platform.mail.settings' } },
+                { path: 'storage', name: 'storage', component: FileStorage, meta: { title: '文件存储', permission: 'platform.storage' } },
                 { path: 'outbox', name: 'outbox', component: OutboxList, meta: { title: 'Outbox 队列', permission: 'platform.outbox' } },
                 { path: 'announcements', name: 'announcements', component: Announcements, meta: { title: '公告', permission: 'platform.announcements' } },
                 { path: 'audit', name: 'audit', component: AuditLog, meta: { title: '审计日志' } },

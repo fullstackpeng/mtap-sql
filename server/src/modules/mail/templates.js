@@ -1,3 +1,5 @@
+import { markdownToPlainText } from '../../shared/markdown.js';
+
 function escapeHtml(value) {
     return String(value ?? '')
         .replaceAll('&', '&amp;')
@@ -72,12 +74,13 @@ export function mailTestTemplate() {
 
 export function announcementTemplate({ title, body, link, tenantName }) {
     const safeTitle = escapeHtml(title);
-    const safeBody = escapeHtml(String(body ?? '').slice(0, 4000));
+    const plainBody = markdownToPlainText(body).slice(0, 4000);
+    const safeBody = escapeHtml(plainBody);
     const safeLink = escapeHtml(link);
     const text = [
         title,
         '',
-        String(body ?? '').slice(0, 4000),
+        plainBody,
         '',
         '查看公告：',
         link,

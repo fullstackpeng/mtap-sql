@@ -9,5 +9,10 @@ export function publishAnnouncement(tenantId, id, version) { return http.post(`/
 export function withdrawAnnouncement(tenantId, id, version) { return http.post(`/tenant/tenants/${tenantId}/announcement-admin/${id}/withdraw`, { version }); }
 
 export function exportAnnouncementReads(tenantId, id) { return http.get(`/tenant/tenants/${tenantId}/announcement-admin/${id}/read-details`); }
+export function getAnnouncementStats(tenantId, id) { return http.get(`/tenant/tenants/${tenantId}/announcement-admin/${id}/stats`); }
+
+export function createAnnouncementExport(tenantId, id) { return http.post(`/tenant/tenants/${tenantId}/announcement-admin/${id}/exports`); }
+export function getAnnouncementExport(tenantId, jobId) { return http.get(`/tenant/tenants/${tenantId}/announcement-exports/${jobId}`); }
+export function getAnnouncementEmailStats(tenantId, id) { return http.get(`/tenant/tenants/${tenantId}/announcement-admin/${id}/email-stats`); }
 
 export function sendAnnouncementEmail(tenantId, id) { return http.post(`/tenant/tenants/${tenantId}/announcement-admin/${id}/send-email`); }

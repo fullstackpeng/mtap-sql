@@ -22,7 +22,8 @@ BEGIN
             'expires_at', CASE WHEN a.expires_at IS NULL THEN NULL
                                ELSE to_char(a.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
             'read_at', CASE WHEN r.id IS NULL THEN NULL
-                            ELSE to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END
+                            ELSE to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
+            'attachments', system.platform_announcement_attachments_json(a.id)
         ) ORDER BY a.publish_at DESC, a.id DESC
     ), '[]'::JSONB)
     INTO v_items
@@ -94,9 +95,27 @@ BEGIN
                 SELECT coalesce(jsonb_agg(t.tenant_id::TEXT ORDER BY t.tenant_id), '[]'::JSONB)
                 FROM system.announcement_targets AS t WHERE t.announcement_id = a.id
             ),
+            'attachments', system.platform_announcement_attachments_json(a.id),
+            'platform_read_count', (
+                SELECT count(DISTINCT r.user_id) FROM system.announcement_receipts AS r
+                WHERE r.announcement_id = a.id AND r.context_type = 'platform'
+            ),
+            'tenant_read_count', (
+                SELECT count(*) FROM (
+                    SELECT DISTINCT r.tenant_id, r.user_id
+                    FROM system.announcement_receipts AS r
+                    WHERE r.announcement_id = a.id AND r.context_type = 'tenant'
+                ) AS tr
+            ),
             'read_count', (
                 SELECT count(DISTINCT r.user_id) FROM system.announcement_receipts AS r
-                WHERE r.announcement_id = a.id
+                WHERE r.announcement_id = a.id AND r.context_type = 'platform'
+            ) + (
+                SELECT count(*) FROM (
+                    SELECT DISTINCT r.tenant_id, r.user_id
+                    FROM system.announcement_receipts AS r
+                    WHERE r.announcement_id = a.id AND r.context_type = 'tenant'
+                ) AS tr
             ),
             'created_at', to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) ORDER BY a.created_at DESC, a.id DESC
@@ -436,7 +455,8 @@ BEGIN
             'expires_at', CASE WHEN a.expires_at IS NULL THEN NULL
                                ELSE to_char(a.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
             'read_at', CASE WHEN r.id IS NULL THEN NULL
-                            ELSE to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END
+                            ELSE to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
+            'attachments', system.platform_announcement_attachments_json(a.id)
         ) ORDER BY a.publish_at DESC, a.id DESC
     ), '[]'::JSONB)
     INTO v_items

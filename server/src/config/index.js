@@ -32,6 +32,12 @@ export function loadConfig(env = process.env) {
             settingsKey: env.MAIL_SETTINGS_KEY ?? null,
             disabled: env.MAIL_SEND_DISABLED === 'true',
         },
+        files: {
+            // 文件存储密钥优先使用独立密钥，未配置时复用邮件设置密钥。
+            settingsKey: env.FILE_SETTINGS_KEY ?? env.MAIL_SETTINGS_KEY ?? null,
+            maxBytes: Number.parseInt(env.FILE_MAX_BYTES ?? '20971520', 10),
+            exportRetentionDays: Number.parseInt(env.EXPORT_RETENTION_DAYS ?? '7', 10),
+        },
         webauthn: {
             rpID: env.WEBAUTHN_RP_ID ?? new URL(origins.platform).hostname,
             rpName: env.WEBAUTHN_RP_NAME ?? 'mtap-sql',
