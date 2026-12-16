@@ -51,7 +51,8 @@ BEGIN
           'tenant:role:delete', 'tenant:role:restore',
           'tenant:role:assign', 'tenant:role:revoke',
           'tenant:role:grant_permission', 'tenant:role:revoke_permission',
-          'tenant:audit:list'
+          'tenant:audit:list',
+          'tenant:iot:view', 'tenant:iot:manage'
       )
     ON CONFLICT DO NOTHING;
 
@@ -86,6 +87,8 @@ BEGIN
       AND r.deleted_at IS NULL
       AND p.code = 'tenant:overview:view'
     ON CONFLICT DO NOTHING;
+
+    PERFORM iot.seed_default_tags(p_tenant_id, NULL);
 
     RETURN jsonb_build_object('ok', true, 'tenant_id', p_tenant_id::TEXT);
 END
@@ -166,6 +169,9 @@ DECLARE
     v_membership JSONB;
     v_session    JSONB;
     v_allowed    BOOLEAN;
+    v_feature_id BIGINT;
+    v_feature_code TEXT;
+    v_product_code TEXT;
 BEGIN
     IF p_tenant_id IS NULL OR p_tenant_id <= 0
        OR p_permission IS NULL OR p_permission = '' THEN
@@ -202,6 +208,21 @@ BEGIN
 
     IF NOT v_allowed THEN
         RETURN jsonb_build_object('ok', false, 'error', 'PERMISSION_DENIED');
+    END IF;
+
+    -- 权限若绑定产品功能，必须先通过订阅权益门槛；所有者同样不能绕过。
+    SELECT tp.feature_id, f.code, pr.code
+    INTO v_feature_id, v_feature_code, v_product_code
+    FROM tenant.permissions AS tp
+    LEFT JOIN product.features AS f ON f.id = tp.feature_id
+    LEFT JOIN product.products AS pr ON pr.id = f.product_id
+    WHERE tp.code = p_permission;
+
+    IF v_feature_id IS NOT NULL THEN
+        IF v_feature_code IS NULL OR v_product_code IS NULL
+           OR NOT billing.require_feature(p_tenant_id, v_product_code, v_feature_code) THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'FEATURE_NOT_ENABLED');
+        END IF;
     END IF;
 
     RETURN jsonb_build_object(

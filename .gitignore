@@ -5,3 +5,5 @@ dist/
 coverage/
 .idea/
 .DS_Store
+.agent-state/
+packages/iot-agent/agent.config.json

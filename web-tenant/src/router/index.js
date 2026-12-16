@@ -18,6 +18,10 @@ import PositionList from '@/views/PositionList.vue';
 import AuditEvents from '@/views/AuditEvents.vue';
 import Onboarding from '@/views/Onboarding.vue';
 import Announcements from '@/views/Announcements.vue';
+import IotGateways from '@/views/IotGateways.vue';
+import IotDevices from '@/views/IotDevices.vue';
+import IotTags from '@/views/IotTags.vue';
+import IotValues from '@/views/IotValues.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { hasSessionFlag } from '@/utils/session-flag.js';
 import { resolveView, viewKeys } from './viewMap.js';
@@ -80,6 +84,30 @@ const router = createRouter({
                     name: 'announcements',
                     component: Announcements,
                     meta: { title: '公告', permission: 'tenant.announcements' },
+                },
+                {
+                    path: 'iot/gateways',
+                    name: 'iot-gateways',
+                    component: IotGateways,
+                    meta: { title: '网关管理', permission: 'tenant.iot.gateways' },
+                },
+                {
+                    path: 'iot/devices',
+                    name: 'iot-devices',
+                    component: IotDevices,
+                    meta: { title: '设备管理', permission: 'tenant.iot.devices' },
+                },
+                {
+                    path: 'iot/tags',
+                    name: 'iot-tags',
+                    component: IotTags,
+                    meta: { title: '标签预设', permission: 'tenant.iot.tags' },
+                },
+                {
+                    path: 'iot/values',
+                    name: 'iot-values',
+                    component: IotValues,
+                    meta: { title: '数据监控', permission: 'tenant.iot.values' },
                 },
                 {
                     path: 'roles',

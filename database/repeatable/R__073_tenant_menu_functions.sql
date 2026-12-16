@@ -17,7 +17,7 @@ BEGIN
     PERFORM set_config('app.tenant_id', p_tenant_id::TEXT, true);
 
     WITH RECURSIVE allowed AS (
-        SELECT p.code
+        SELECT p.code, p.feature_id
         FROM tenant.member_roles AS mr
         JOIN tenant.roles AS r
             ON r.tenant_id = mr.tenant_id AND r.id = mr.role_id
@@ -27,6 +27,13 @@ BEGIN
         JOIN tenant.permissions AS p
             ON p.id = rp.permission_id AND p.is_enabled
         WHERE mr.tenant_id = p_tenant_id AND mr.member_id = p_member_id
+    ), entitled AS (
+        SELECT DISTINCT a.code
+        FROM allowed AS a
+        LEFT JOIN product.features AS f ON f.id = a.feature_id
+        LEFT JOIN product.products AS pr ON pr.id = f.product_id
+        WHERE a.feature_id IS NULL
+           OR billing.resolve_feature(p_tenant_id, pr.code, f.code)
     ), visible AS (
         SELECT m.*
         FROM tenant.menus AS m
@@ -34,7 +41,7 @@ BEGIN
           AND (
               m.menu_type = 'group'
               OR EXISTS (
-                  SELECT 1 FROM allowed AS a
+                  SELECT 1 FROM entitled AS a
                   WHERE a.code = (
                       SELECT p.code FROM tenant.permissions AS p WHERE p.id = m.permission_id
                   )
@@ -114,7 +121,7 @@ BEGIN
 
     PERFORM set_config('app.tenant_id', p_tenant_id::TEXT, true);
 
-    SELECT COALESCE(jsonb_agg(p.code ORDER BY p.code), '[]'::JSONB) INTO v_items
+    SELECT COALESCE(jsonb_agg(DISTINCT p.code ORDER BY p.code), '[]'::JSONB) INTO v_items
     FROM tenant.member_roles AS mr
     JOIN tenant.roles AS r
         ON r.tenant_id = mr.tenant_id AND r.id = mr.role_id
@@ -123,8 +130,14 @@ BEGIN
         ON rp.tenant_id = mr.tenant_id AND rp.role_id = r.id
     JOIN tenant.permissions AS p
         ON p.id = rp.permission_id AND p.is_enabled
+    LEFT JOIN product.features AS f ON f.id = p.feature_id
+    LEFT JOIN product.products AS pr ON pr.id = f.product_id
     WHERE mr.tenant_id = p_tenant_id
-      AND mr.member_id = (v_membership->>'member_id')::BIGINT;
+      AND mr.member_id = (v_membership->>'member_id')::BIGINT
+      AND (
+          p.feature_id IS NULL
+          OR billing.resolve_feature(p_tenant_id, pr.code, f.code)
+      );
 
     RETURN jsonb_build_object('ok', true, 'permissions', v_items);
 END

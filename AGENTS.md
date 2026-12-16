@@ -9,6 +9,13 @@
 - 连接参数：`host=127.0.0.1`、`port=5432`、`dbname=mtap-sql`、`user=postgres`、`sslmode=disable`，无密码。
 - 本地工具版本：PostgreSQL 18.4、Node.js 24.19.0、npm 11.17.0、OpenJDK 21（Flyway CLI 未安装，需要时另行准备）。
 
+## 当前阶段约定（IoT 边缘代理）
+
+- 当前阶段**暂不上线云端**：平台与 IoT Edge Agent 均按本地/内网开发环境运行，默认云端地址为 `http://127.0.0.1:3000`，Agent 本地采集入口为 `http://127.0.0.1:1881/ingest`，本地 Node-RED 地址为 `http://127.0.0.1:1880`。
+- 本阶段不实现 HTTPS/TLS 传输层安全，仅保留网关 Token、租户权限与 RLS；后续上线云端时再统一补充 TLS 反向代理与证书方案。
+- 云端是 IoT 配置的唯一来源，Agent 仅管理带 `[MTAP]` 标识的 Node-RED 受管流程，不修改租户自建流程。
+- Agent 运行时配置与本地状态文件不入库、不提交；示例配置见 `packages/iot-agent/agent.config.example.json`。
+
 ## 实现记录（强制执行）
 
 - 每一次实现（哪怕只是局部功能或一个小框架）都必须**在实现目录中新建一份独立的 Markdown 文档**，记录本批实现的功能、范围、设计依据、落地的文件、数据库迁移版本、接口签名、验证结果与未验证项。

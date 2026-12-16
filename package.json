@@ -15,8 +15,10 @@
         "dev:server": "npm run dev -w server",
         "dev:platform": "npm run dev -w web-platform",
         "dev:tenant": "npm run dev -w web-tenant",
+        "dev:agent": "npm run start -w iot-agent",
         "build": "npm run build -w web-platform && npm run build -w web-tenant",
         "test": "npm test -w server",
+        "test:agent": "npm test -w iot-agent",
         "worker": "npm run worker -w server"
     },
     "engines": {

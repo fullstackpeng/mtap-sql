@@ -254,6 +254,95 @@ async function main() {
             [tenantId, coreProductId, subscriptionId, quota.rows[0].id],
         );
 
+        // 开发租户的 IoT 产品订阅：本地联调直接启用 iot_management 功能。
+        const iotProduct = await client.query(
+            `SELECT id FROM product.products WHERE code = 'iot'`,
+        );
+        if (iotProduct.rowCount === 0) {
+            throw new Error('缺少 IoT 产品种子，请先执行迁移 V077。');
+        }
+        const iotProductId = iotProduct.rows[0].id;
+        const iotFeature = await client.query(
+            `SELECT id FROM product.features WHERE product_id = $1 AND code = 'iot_management'`,
+            [iotProductId],
+        );
+        if (iotFeature.rowCount === 0) {
+            throw new Error('缺少 IoT 功能种子，请先执行迁移 V077。');
+        }
+        const iotFeatureId = iotFeature.rows[0].id;
+        const iotPlan = await client.query(
+            `INSERT INTO product.plans (product_id, code, name, description, status)
+             VALUES ($1, 'iot_dev', '开发 IoT 版', '本地开发 IoT 套餐', 'active')
+             ON CONFLICT (product_id, code) DO UPDATE SET status = 'active'
+             RETURNING id`,
+            [iotProductId],
+        );
+        const iotPlanId = iotPlan.rows[0].id;
+        let iotVersion = await client.query(
+            `SELECT id FROM product.plan_versions
+             WHERE product_id = $1 AND plan_id = $2 AND status = 'published'
+             ORDER BY version_no DESC LIMIT 1`,
+            [iotProductId, iotPlanId],
+        );
+        let iotPlanVersionId;
+        let newIotVersion = false;
+        if (iotVersion.rowCount === 0) {
+            const insertedVersion = await client.query(
+                `INSERT INTO product.plan_versions
+                    (product_id, plan_id, version_no, status, currency, price_amount,
+                     duration_days, trial_days)
+                 VALUES ($1, $2, 1, 'draft', 'CNY', 0, 3650, 0)
+                 RETURNING id`,
+                [iotProductId, iotPlanId],
+            );
+            iotPlanVersionId = insertedVersion.rows[0].id;
+            newIotVersion = true;
+        } else {
+            iotPlanVersionId = iotVersion.rows[0].id;
+        }
+        if (newIotVersion) {
+            await client.query(
+                `INSERT INTO product.plan_features
+                    (product_id, plan_version_id, feature_id, is_enabled)
+                 VALUES ($1, $2, $3, TRUE)
+                 ON CONFLICT (plan_version_id, feature_id)
+                 DO UPDATE SET is_enabled = TRUE`,
+                [iotProductId, iotPlanVersionId, iotFeatureId],
+            );
+            await client.query(
+                `UPDATE product.plan_versions
+                 SET status = 'published', published_at = clock_timestamp()
+                 WHERE id = $1`,
+                [iotPlanVersionId],
+            );
+        }
+
+        const iotSubscription = await client.query(
+            `INSERT INTO billing.subscriptions (tenant_id, product_id, status)
+             VALUES ($1, $2, 'open')
+             ON CONFLICT (tenant_id, product_id) DO UPDATE SET status = 'open'
+             RETURNING id`,
+            [tenantId, iotProductId],
+        );
+        const iotSubscriptionId = iotSubscription.rows[0].id;
+        const iotPeriod = await client.query(
+            `SELECT id FROM billing.subscription_periods
+             WHERE subscription_id = $1 AND status = 'valid'
+               AND starts_at <= clock_timestamp() AND clock_timestamp() < ends_at
+             LIMIT 1`,
+            [iotSubscriptionId],
+        );
+        if (iotPeriod.rowCount === 0) {
+            await client.query(
+                `INSERT INTO billing.subscription_periods
+                    (tenant_id, product_id, subscription_id, plan_version_id, period_type,
+                     status, starts_at, ends_at, quoted_amount, currency)
+                 VALUES ($1, $2, $3, $4, 'standard', 'valid',
+                         clock_timestamp(), clock_timestamp() + interval '3650 days', 0, 'CNY')`,
+                [tenantId, iotProductId, iotSubscriptionId, iotPlanVersionId],
+            );
+        }
+
         await client.query('COMMIT');
         console.log(
             `开发种子完成：username=${username}，member=${memberUsername}，tenant=${tenantCode}`,

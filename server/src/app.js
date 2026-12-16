@@ -24,6 +24,7 @@ import { registerNotificationRoutes } from './modules/notifications/routes.js';
 import { registerAnnouncementRoutes } from './modules/announcements/routes.js';
 import { registerFileRoutes } from './modules/files/routes.js';
 import { createFileService } from './modules/files/service.js';
+import { registerIotRoutes } from './modules/iot/routes.js';
 
 export async function buildApp({ config, pools, logger } = {}) {
     const resolvedConfig = config ?? loadConfig();
@@ -87,6 +88,7 @@ export async function buildApp({ config, pools, logger } = {}) {
     await registerAuditRoutes(app);
     await registerProductRoutes(app);
     await registerBillingRoutes(app);
+    await registerIotRoutes(app);
 
     return app;
 }

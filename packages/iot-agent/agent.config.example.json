@@ -1,0 +1,16 @@
+{
+  "cloudUrl": "http://127.0.0.1:3000",
+  "enrollmentCode": "",
+  "gatewayToken": "",
+  "nodeRedUrl": "http://127.0.0.1:1880",
+  "nodeRedAdminToken": "",
+  "ingestHost": "127.0.0.1",
+  "ingestPort": 1881,
+  "pollIntervalMs": 15000,
+  "telemetryFlushIntervalMs": 1000,
+  "statusProbeIntervalMs": 10000,
+  "statusProbeTimeoutMs": 2000,
+  "httpTimeoutMs": 10000,
+  "stateDir": "./.agent-state",
+  "managedFlowPrefix": "[MTAP]"
+}

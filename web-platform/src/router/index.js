@@ -26,6 +26,7 @@ import MailSettings from '@/views/MailSettings.vue';
 import FileStorage from '@/views/FileStorage.vue';
 import OutboxList from '@/views/OutboxList.vue';
 import Announcements from '@/views/Announcements.vue';
+import IotSupervision from '@/views/IotSupervision.vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { hasSessionFlag } from '@/utils/session-flag.js';
 import { resolveView, viewKeys, viewMeta } from './viewMap.js';
@@ -99,6 +100,7 @@ const router = createRouter({
                 { path: 'storage', name: 'storage', component: FileStorage, meta: { title: '文件存储', permission: 'platform.storage' } },
                 { path: 'outbox', name: 'outbox', component: OutboxList, meta: { title: 'Outbox 队列', permission: 'platform.outbox' } },
                 { path: 'announcements', name: 'announcements', component: Announcements, meta: { title: '公告', permission: 'platform.announcements' } },
+                { path: 'iot', name: 'iot', component: IotSupervision, meta: { title: 'IoT 网关监管', permission: 'platform.iot' } },
                 { path: 'audit', name: 'audit', component: AuditLog, meta: { title: '审计日志' } },
                 { path: 'audit/security', name: 'audit-security', component: SecurityEvents, meta: { title: '安全事件' } },
                 { path: '403', name: 'forbidden', component: Forbidden },
