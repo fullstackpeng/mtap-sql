@@ -701,6 +701,34 @@ BEGIN
         'tags', iot.device_tags_json(d.tenant_id, d.id),
         'created_at', iot.json_ts(d.created_at),
         'updated_at', iot.json_ts(d.updated_at),
+        'virtual_points', COALESCE((
+            SELECT jsonb_agg(
+                jsonb_build_object(
+                    'id', vp.id::TEXT,
+                    'code', vp.code,
+                    'name', vp.name,
+                    'rule_type', vp.rule_type,
+                    'expression', vp.expression,
+                    'window_source', vp.window_source,
+                    'aggregate_func', vp.aggregate_func,
+                    'window_seconds', vp.window_seconds,
+                    'unit', vp.unit,
+                    'data_type', vp.data_type,
+                    'is_enabled', vp.is_enabled,
+                    'version', vp.version,
+                    'latest_value', vl.value,
+                    'latest_quality', vl.quality,
+                    'latest_collected_at', iot.json_ts(vl.collected_at),
+                    'latest_updated_at', iot.json_ts(vl.updated_at)
+                ) ORDER BY vp.id
+            )
+            FROM iot.data_points AS vp
+            LEFT JOIN iot.point_latest AS vl
+              ON vl.tenant_id = vp.tenant_id AND vl.point_id = vp.id
+            WHERE vp.tenant_id = d.tenant_id
+              AND vp.device_id = d.id
+              AND vp.point_kind = 'virtual'
+        ), '[]'::JSONB),
         'endpoints', COALESCE((
             SELECT jsonb_agg(
                 jsonb_build_object(
@@ -750,6 +778,7 @@ BEGIN
                         )
                         FROM iot.data_points AS p
                         WHERE p.tenant_id = e.tenant_id AND p.endpoint_id = e.id
+                          AND p.point_kind = 'raw'
                     ), '[]'::JSONB)
                 ) ORDER BY e.id
             )
@@ -1067,6 +1096,8 @@ BEGIN
         version = version + 1
     WHERE tenant_id = p_tenant_id AND id = p_endpoint_id;
 
+    PERFORM iot.evaluate_endpoint_alerts(p_tenant_id, p_endpoint_id, 'unknown', clock_timestamp());
+
     v_ver := iot.publish_gateway_config(
         p_tenant_id, v_dev.gateway_id, (v_auth->>'user_id')::BIGINT, 'endpoint.update');
     RETURN jsonb_build_object(
@@ -1373,7 +1404,7 @@ BEGIN
 
     SELECT count(*) INTO v_total FROM iot.data_points AS p WHERE p.tenant_id = p_tenant_id;
 
-    SELECT COALESCE(jsonb_agg(x.item ORDER BY x.device_id, x.endpoint_id, x.point_id), '[]'::JSONB)
+    SELECT COALESCE(jsonb_agg(x.item ORDER BY x.device_id, x.endpoint_id NULLS LAST, x.point_id), '[]'::JSONB)
     INTO v_items
     FROM (
         SELECT p.device_id, p.endpoint_id, p.id AS point_id,
@@ -1381,6 +1412,12 @@ BEGIN
                    'point_id', p.id::TEXT,
                    'point_code', p.code,
                    'point_name', p.name,
+                   'point_kind', p.point_kind,
+                   'rule_type', p.rule_type,
+                   'expression', p.expression,
+                   'window_source', p.window_source,
+                   'aggregate_func', p.aggregate_func,
+                   'window_seconds', p.window_seconds,
                    'unit', p.unit,
                    'address', p.address,
                    'data_type', p.data_type,
@@ -1403,12 +1440,12 @@ BEGIN
                    'received_at', iot.json_ts(l.received_at)
                ) AS item
         FROM iot.data_points AS p
-        JOIN iot.device_endpoints AS e ON e.tenant_id = p.tenant_id AND e.id = p.endpoint_id
-        JOIN iot.devices AS d ON d.tenant_id = e.tenant_id AND d.id = e.device_id
+        JOIN iot.devices AS d ON d.tenant_id = p.tenant_id AND d.id = p.device_id
+        LEFT JOIN iot.device_endpoints AS e ON e.tenant_id = p.tenant_id AND e.id = p.endpoint_id
         JOIN iot.gateways AS gw ON gw.tenant_id = d.tenant_id AND gw.id = d.gateway_id
         LEFT JOIN iot.point_latest AS l ON l.tenant_id = p.tenant_id AND l.point_id = p.id
         WHERE p.tenant_id = p_tenant_id
-        ORDER BY p.device_id, p.endpoint_id, p.id
+        ORDER BY p.device_id, p.endpoint_id NULLS LAST, p.id
         LIMIT p_limit OFFSET p_offset
     ) AS x;
 
@@ -1695,6 +1732,15 @@ DECLARE
     v_dev      TEXT;
     v_ep       TEXT;
     v_pt       TEXT;
+    v_processing BOOLEAN := FALSE;
+    v_alerting BOOLEAN := FALSE;
+    v_device_ids BIGINT[] := ARRAY[]::BIGINT[];
+    v_point_ids BIGINT[] := ARRAY[]::BIGINT[];
+    v_device_id BIGINT;
+    v_pid BIGINT;
+    v_changed JSONB;
+    v_changed_id TEXT;
+    v_latest RECORD;
 BEGIN
     IF p_batch_id IS NULL OR char_length(btrim(p_batch_id)) NOT BETWEEN 1 AND 100
        OR p_items IS NULL OR jsonb_typeof(p_items) <> 'array'
@@ -1780,8 +1826,53 @@ BEGIN
             received_at = EXCLUDED.received_at,
             updated_at = clock_timestamp()
         WHERE EXCLUDED.collected_at >= iot.point_latest.collected_at;
+        INSERT INTO iot.point_history
+            (tenant_id, point_id, value, quality, collected_at, received_at)
+        VALUES
+            (v_tenant, v_point.id, v_value, v_quality, v_collected, clock_timestamp());
+        v_device_ids := array_append(v_device_ids, v_point.device_id);
+        v_point_ids := array_append(v_point_ids, v_point.id);
         v_accepted := v_accepted + 1;
     END LOOP;
+
+    v_processing := billing.resolve_feature(v_tenant, 'iot', 'iot_processing');
+    v_alerting := billing.resolve_feature(v_tenant, 'iot', 'iot_alerting');
+
+    IF v_processing THEN
+        FOR v_device_id IN
+            SELECT DISTINCT x FROM unnest(v_device_ids) AS x
+        LOOP
+            v_changed := iot.refresh_virtual_points(v_tenant, v_device_id);
+            IF v_alerting THEN
+                FOR v_changed_id IN
+                    SELECT jsonb_array_elements_text(v_changed)
+                LOOP
+                    v_pid := v_changed_id::BIGINT;
+                    SELECT value, quality INTO v_latest
+                    FROM iot.point_latest
+                    WHERE tenant_id = v_tenant AND point_id = v_pid;
+                    IF FOUND THEN
+                        PERFORM iot.evaluate_point_alerts(
+                            v_tenant, v_pid, v_latest.value, v_latest.quality, clock_timestamp());
+                    END IF;
+                END LOOP;
+            END IF;
+        END LOOP;
+    END IF;
+
+    IF v_alerting THEN
+        FOR v_pid IN
+            SELECT DISTINCT x FROM unnest(v_point_ids) AS x
+        LOOP
+            SELECT value, quality INTO v_latest
+            FROM iot.point_latest
+            WHERE tenant_id = v_tenant AND point_id = v_pid;
+            IF FOUND THEN
+                PERFORM iot.evaluate_point_alerts(
+                    v_tenant, v_pid, v_latest.value, v_latest.quality, clock_timestamp());
+            END IF;
+        END LOOP;
+    END IF;
 
     UPDATE iot.telemetry_batches
     SET accepted_count = v_accepted
@@ -1820,6 +1911,7 @@ DECLARE
     v_count     INTEGER;
     v_updated   INTEGER := 0;
     v_skipped   INTEGER := 0;
+    v_endpoint_id BIGINT;
 BEGIN
     IF p_statuses IS NULL OR jsonb_typeof(p_statuses) <> 'array'
        OR jsonb_array_length(p_statuses) > 500 THEN
@@ -1872,10 +1964,16 @@ BEGIN
           AND d.id = e.device_id
           AND d.gateway_id = v_gateway
           AND d.code = v_dev
-          AND e.code = v_ep;
+          AND e.code = v_ep
+        RETURNING e.id INTO v_endpoint_id;
         GET DIAGNOSTICS v_count = ROW_COUNT;
         v_updated := v_updated + v_count;
-        IF v_count = 0 THEN v_skipped := v_skipped + 1; END IF;
+        IF v_count = 0 THEN
+            v_skipped := v_skipped + 1;
+        ELSE
+            PERFORM iot.evaluate_endpoint_alerts(
+                v_tenant, v_endpoint_id, v_status, clock_timestamp());
+        END IF;
     END LOOP;
 
     RETURN jsonb_build_object(

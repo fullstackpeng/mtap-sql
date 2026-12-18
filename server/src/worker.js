@@ -83,6 +83,39 @@ async function processEvent(event) {
         return;
     }
 
+    if (event.event_type === 'email.iot_alert') {
+        const payload = event.payload ?? {};
+        try {
+            if (!payload.recipient || !payload.title) {
+                await complete(event, 'dead', 'INVALID_PAYLOAD');
+                return;
+            }
+            const tenantId = payload.tenant_id ? Number(payload.tenant_id) : null;
+            const link = `${config.origins.tenant.replace(/\/$/, '')}/iot/alerts${
+                payload.alert_id ? `?alert_id=${encodeURIComponent(payload.alert_id)}` : ''
+            }`;
+            const result = await mailService.sendIotAlert({
+                to: payload.recipient,
+                tenantId,
+                alertId: payload.alert_id,
+                title: payload.title,
+                body: payload.body ?? '',
+                link,
+                event: payload.event ?? 'triggered',
+            });
+            if (result.sent) {
+                await complete(event, 'succeeded', null);
+            } else if (result.reason === 'NO_TARGET_EMAIL') {
+                await complete(event, 'dead', result.reason);
+            } else {
+                await complete(event, 'retry', result.reason ?? 'MAIL_SEND_FAILED');
+            }
+        } catch (error) {
+            await complete(event, 'retry', error?.code ?? 'WORKER_EXCEPTION');
+        }
+        return;
+    }
+
     if (event.event_type !== 'email.tenant_invitation') {
         await complete(event, 'dead', 'UNKNOWN_EVENT_TYPE');
         return;
@@ -179,10 +212,17 @@ async function loop() {
                 120,
                 'announcement.export',
             );
+            const claimedAlertEmails = await outboxRepository.claimForType(
+                pools.worker,
+                10,
+                120,
+                'email.iot_alert',
+            );
             const events = [
                 ...(claimedInvites.events ?? []),
                 ...(claimedAnnouncements.events ?? []),
                 ...(claimedExports.events ?? []),
+                ...(claimedAlertEmails.events ?? []),
             ];
             processed = events.length;
             for (const event of events) {

@@ -20,6 +20,8 @@ import Onboarding from '@/views/Onboarding.vue';
 import Announcements from '@/views/Announcements.vue';
 import IotGateways from '@/views/IotGateways.vue';
 import IotDevices from '@/views/IotDevices.vue';
+import IotProcessing from '@/views/IotProcessing.vue';
+import IotAlerts from '@/views/IotAlerts.vue';
 import IotTags from '@/views/IotTags.vue';
 import IotValues from '@/views/IotValues.vue';
 import { useAuthStore } from '@/stores/auth.js';
@@ -102,6 +104,18 @@ const router = createRouter({
                     name: 'iot-tags',
                     component: IotTags,
                     meta: { title: '标签预设', permission: 'tenant.iot.tags' },
+                },
+                {
+                    path: 'iot/processing',
+                    name: 'iot-processing',
+                    component: IotProcessing,
+                    meta: { title: '数据加工', permission: 'tenant.iot.processing' },
+                },
+                {
+                    path: 'iot/alerts',
+                    name: 'iot-alerts',
+                    component: IotAlerts,
+                    meta: { title: '数据告警', permission: 'tenant.iot.alerts' },
                 },
                 {
                     path: 'iot/values',

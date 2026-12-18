@@ -104,3 +104,39 @@ export function setDeviceTags(tenantId, deviceId, tagIds) {
         tag_ids: tagIds,
     });
 }
+
+export function listProcessingPoints(tenantId, params = {}) {
+    return http.get(`/tenant/tenants/${tenantId}/iot/processing-points`, { params });
+}
+export function createVirtualPoint(tenantId, payload) {
+    return http.post(`/tenant/tenants/${tenantId}/iot/processing-points`, payload);
+}
+export function updateVirtualPoint(tenantId, pointId, payload) {
+    return http.patch(`/tenant/tenants/${tenantId}/iot/processing-points/${pointId}`, payload);
+}
+export function deleteVirtualPoint(tenantId, pointId, version) {
+    return http.delete(`/tenant/tenants/${tenantId}/iot/processing-points/${pointId}`, {
+        params: { version },
+    });
+}
+
+export function listAlertRules(tenantId) {
+    return http.get(`/tenant/tenants/${tenantId}/iot/alert-rules`);
+}
+export function createAlertRule(tenantId, payload) {
+    return http.post(`/tenant/tenants/${tenantId}/iot/alert-rules`, payload);
+}
+export function updateAlertRule(tenantId, ruleId, payload) {
+    return http.patch(`/tenant/tenants/${tenantId}/iot/alert-rules/${ruleId}`, payload);
+}
+export function deleteAlertRule(tenantId, ruleId, version) {
+    return http.delete(`/tenant/tenants/${tenantId}/iot/alert-rules/${ruleId}`, {
+        params: { version },
+    });
+}
+export function listAlerts(tenantId, params = {}) {
+    return http.get(`/tenant/tenants/${tenantId}/iot/alerts`, { params });
+}
+export function ackAlert(tenantId, alertId) {
+    return http.post(`/tenant/tenants/${tenantId}/iot/alerts/${alertId}/ack`);
+}

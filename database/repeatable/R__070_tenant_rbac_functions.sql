@@ -52,7 +52,9 @@ BEGIN
           'tenant:role:assign', 'tenant:role:revoke',
           'tenant:role:grant_permission', 'tenant:role:revoke_permission',
           'tenant:audit:list',
-          'tenant:iot:view', 'tenant:iot:manage'
+          'tenant:iot:view', 'tenant:iot:manage',
+          'tenant:iot:processing:view', 'tenant:iot:processing:manage',
+          'tenant:iot:alerting:view', 'tenant:iot:alerting:manage'
       )
     ON CONFLICT DO NOTHING;
 

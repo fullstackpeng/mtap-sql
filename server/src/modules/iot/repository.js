@@ -382,6 +382,140 @@ export const iotRepository = {
             [hash, requestId, tenantId, deviceId, JSON.stringify(tagIds ?? [])],
         );
     },
+    listProcessingPoints(pool, hash, tenantId, requestId, deviceId = null) {
+        return call(
+            pool,
+            `SELECT api_tenant.list_iot_processing_points(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint
+             ) AS result`,
+            [hash, requestId, tenantId, deviceId],
+        );
+    },
+    createVirtualPoint(pool, hash, tenantId, requestId, body, expressionAst) {
+        return call(
+            pool,
+            `SELECT api_tenant.create_iot_virtual_point(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint, $5::text, $6::text, $7::text,
+                $8::text, $9::jsonb, $10::text, $11::text, $12::integer, $13::text, $14::text,
+                $15::boolean
+             ) AS result`,
+            [
+                hash,
+                requestId,
+                tenantId,
+                Number(body.device_id),
+                body.code,
+                body.name,
+                body.rule_type,
+                body.rule_type === 'expression' ? body.expression : null,
+                body.rule_type === 'expression' ? JSON.stringify(expressionAst) : null,
+                body.rule_type === 'window_aggregate' ? body.window_source : null,
+                body.rule_type === 'window_aggregate' ? body.aggregate_func : null,
+                body.rule_type === 'window_aggregate' ? body.window_seconds : null,
+                body.unit ?? null,
+                body.data_type ?? 'float32',
+                body.is_enabled ?? null,
+            ],
+        );
+    },
+    updateVirtualPoint(pool, hash, tenantId, requestId, pointId, body, expressionAst) {
+        return call(
+            pool,
+            `SELECT api_tenant.update_iot_virtual_point(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint, $5::text, $6::text,
+                $7::text, $8::jsonb, $9::text, $10::text, $11::integer, $12::text,
+                $13::text, $14::boolean, $15::integer
+             ) AS result`,
+            [
+                hash,
+                requestId,
+                tenantId,
+                pointId,
+                body.name,
+                body.rule_type,
+                body.rule_type === 'expression' ? body.expression : null,
+                body.rule_type === 'expression' ? JSON.stringify(expressionAst) : null,
+                body.rule_type === 'window_aggregate' ? body.window_source : null,
+                body.rule_type === 'window_aggregate' ? body.aggregate_func : null,
+                body.rule_type === 'window_aggregate' ? body.window_seconds : null,
+                body.unit ?? null,
+                body.data_type ?? 'float32',
+                body.is_enabled ?? null,
+                body.version,
+            ],
+        );
+    },
+    deleteVirtualPoint(pool, hash, tenantId, requestId, pointId, version) {
+        return call(
+            pool,
+            `SELECT api_tenant.delete_iot_virtual_point(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint, $5::integer
+             ) AS result`,
+            [hash, requestId, tenantId, pointId, version],
+        );
+    },
+    listAlertRules(pool, hash, tenantId, requestId) {
+        return call(
+            pool,
+            'SELECT api_tenant.list_iot_alert_rules($1::bytea, $2::uuid, $3::bigint) AS result',
+            [hash, requestId, tenantId],
+        );
+    },
+    createAlertRule(pool, hash, tenantId, requestId, body) {
+        return call(
+            pool,
+            `SELECT api_tenant.create_iot_alert_rule(
+                $1::bytea, $2::uuid, $3::bigint, $4::jsonb
+             ) AS result`,
+            [hash, requestId, tenantId, JSON.stringify(body)],
+        );
+    },
+    updateAlertRule(pool, hash, tenantId, requestId, ruleId, body) {
+        return call(
+            pool,
+            `SELECT api_tenant.update_iot_alert_rule(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint, $5::jsonb, $6::integer
+             ) AS result`,
+            [hash, requestId, tenantId, ruleId, JSON.stringify(body), body.version],
+        );
+    },
+    deleteAlertRule(pool, hash, tenantId, requestId, ruleId, version) {
+        return call(
+            pool,
+            `SELECT api_tenant.delete_iot_alert_rule(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint, $5::integer
+             ) AS result`,
+            [hash, requestId, tenantId, ruleId, version],
+        );
+    },
+    listAlerts(pool, hash, tenantId, requestId, params) {
+        return call(
+            pool,
+            `SELECT api_tenant.list_iot_alerts(
+                $1::bytea, $2::uuid, $3::bigint, $4::integer, $5::integer,
+                $6::text, $7::text, $8::bigint
+             ) AS result`,
+            [
+                hash,
+                requestId,
+                tenantId,
+                params.limit,
+                params.offset,
+                params.status ?? null,
+                params.severity ?? null,
+                params.deviceId ?? null,
+            ],
+        );
+    },
+    ackAlert(pool, hash, tenantId, requestId, alertId) {
+        return call(
+            pool,
+            `SELECT api_tenant.ack_iot_alert(
+                $1::bytea, $2::uuid, $3::bigint, $4::bigint
+             ) AS result`,
+            [hash, requestId, tenantId, alertId],
+        );
+    },
     listValues(pool, hash, tenantId, requestId, params) {
         return call(
             pool,

@@ -1,24 +1,19 @@
 <template>
-    <div class="dashboard">
+    <div class="dashboard" v-loading="loading">
         <section class="panel tenant-hero">
             <div>
                 <div class="tenant-name">{{ currentTenantName }}</div>
-                <div class="tenant-meta">状态：{{ currentTenantStatus }} · 套餐：企业版 · 成员配额 160</div>
+                <div class="tenant-meta">{{ heroMeta }}</div>
             </div>
-            <el-button v-if="firstTenantId" type="primary" plain @click="select(firstTenantId)">
-                校验当前成员身份
-            </el-button>
-            <el-alert
-                v-if="auth.currentTenant"
-                class="tenant-result"
-                type="success"
-                :closable="false"
-                :title="`租户 ${auth.currentTenant.tenant_id} · 成员 ${auth.currentTenant.member_id} · 部门数 ${auth.currentTenant.department_count}`"
-            />
+            <div class="hero-side">
+                <span class="hero-chip">成员 ID {{ auth.currentTenant?.member_id ?? '-' }}</span>
+                <span class="hero-chip">部门数 {{ auth.currentTenant?.department_count ?? stats.departments_count ?? '-' }}</span>
+                <el-button type="primary" plain :loading="loading" @click="loadOverview">刷新</el-button>
+            </div>
         </section>
 
         <div class="stat-grid">
-            <div v-for="item in stats" :key="item.label" class="stat-card">
+            <div v-for="item in statsCards" :key="item.label" class="stat-card">
                 <div class="stat-label">{{ item.label }}</div>
                 <div class="stat-value">{{ item.value }}</div>
                 <div class="stat-foot">{{ item.hint }}</div>
@@ -31,13 +26,12 @@
         <section class="panel trend-panel">
             <div class="panel-head">
                 <div>
-                    <div class="panel-title">成员增长趋势</div>
-                    <div class="panel-sub">本月新增与活跃成员变化</div>
+                    <div class="panel-title">近 7 天趋势</div>
+                    <div class="panel-sub">本租户每日新增成员与租户操作事件数量</div>
                 </div>
                 <div class="head-right">
                     <span class="legend-dot blue" />新增成员
-                    <span class="legend-dot teal" />活跃成员
-                    <span class="sample-tag">示例数据</span>
+                    <span class="legend-dot teal" />操作事件
                 </div>
             </div>
             <div class="chart-wrap">
@@ -47,44 +41,27 @@
                             <stop offset="0%" stop-color="#409EFF" stop-opacity="0.36" />
                             <stop offset="100%" stop-color="#409EFF" stop-opacity="0.02" />
                         </linearGradient>
-                        <linearGradient id="activeMemberGradient" x1="0" y1="0" x2="0" y2="1">
+                        <linearGradient id="eventAreaGradient" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stop-color="#18b6a6" stop-opacity="0.3" />
                             <stop offset="100%" stop-color="#18b6a6" stop-opacity="0.02" />
                         </linearGradient>
                     </defs>
                     <g class="grid-lines">
                         <line v-for="y in [30, 80, 130, 180, 220]" :key="y" x1="40" :y1="y" x2="900" :y2="y" />
-                        <line v-for="x in [160, 280, 400, 520, 640, 760, 880]" :key="x" :x1="x" y1="30" :x2="x" y2="220" />
+                        <line v-for="x in [180, 320, 460, 600, 740, 880]" :key="x" :x1="x" y1="30" :x2="x" y2="220" />
                     </g>
                     <g class="y-labels">
-                        <text x="4" y="34">40</text>
-                        <text x="4" y="84">30</text>
-                        <text x="4" y="134">20</text>
-                        <text x="4" y="184">10</text>
+                        <text x="4" y="34">{{ chartMax }}</text>
+                        <text x="4" y="134">{{ Math.ceil(chartMax / 2) }}</text>
                         <text x="14" y="224">0</text>
                     </g>
-                    <polygon
-                        points="40,220 160,208 280,186 400,164 520,130 640,96 760,72 880,58 900,54 900,220"
-                        fill="url(#memberAreaGradient)"
-                    />
-                    <polygon
-                        points="40,220 160,214 280,204 400,190 520,172 640,148 760,128 880,112 900,108 900,220"
-                        fill="url(#activeMemberGradient)"
-                    />
-                    <polyline points="40,220 160,208 280,186 400,164 520,130 640,96 760,72 880,58 900,54" class="line-blue" />
-                    <polyline points="40,220 160,214 280,204 400,190 520,172 640,148 760,128 880,112 900,108" class="line-teal" />
-                    <line x1="640" y1="30" x2="640" y2="220" class="marker-line" />
-                    <g class="tooltip">
-                        <rect x="654" y="60" width="96" height="62" rx="6" />
-                        <text x="666" y="80">第 6 月</text>
-                        <circle cx="668" cy="95" r="3" fill="#409EFF" />
-                        <text x="678" y="99">新增 12</text>
-                        <circle cx="668" cy="113" r="3" fill="#18b6a6" />
-                        <text x="678" y="117">活跃 86</text>
-                    </g>
+                    <polygon :points="memberAreaPoints" fill="url(#memberAreaGradient)" />
+                    <polygon :points="eventAreaPoints" fill="url(#eventAreaGradient)" />
+                    <polyline :points="memberLinePoints" class="line-blue" />
+                    <polyline :points="eventLinePoints" class="line-teal" />
                 </svg>
                 <div class="x-axis">
-                    <span v-for="month in months" :key="month">{{ month }}</span>
+                    <span v-for="item in trend" :key="item.date">{{ item.label }}</span>
                 </div>
             </div>
         </section>
@@ -93,12 +70,17 @@
             <section class="panel list-panel">
                 <div class="panel-head">
                     <div class="panel-title">我的租户</div>
-                    <span class="sample-tag">示例数据</span>
                 </div>
-                <el-table :data="auth.tenants" size="small" row-key="id">
+                <el-table :data="auth.tenants" size="small" row-key="id" empty-text="暂无可访问租户">
                     <el-table-column prop="code" label="编码" />
                     <el-table-column prop="name" label="名称" />
-                    <el-table-column prop="status" label="状态" />
+                    <el-table-column label="状态" width="100">
+                        <template #default="{ row }">
+                            <el-tag :type="tenantStatusType(row.status)" size="small">
+                                {{ tenantStatusText(row.status) }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
                     <el-table-column label="操作" width="90">
                         <template #default="{ row }">
                             <el-button link type="primary" @click="select(row.id)">进入</el-button>
@@ -110,13 +92,20 @@
             <section class="panel list-panel">
                 <div class="panel-head">
                     <div class="panel-title">最近操作审计</div>
-                    <span class="sample-tag">示例数据</span>
                 </div>
-                <el-table :data="recentEvents" size="small">
-                    <el-table-column prop="time" label="时间" width="110" />
-                    <el-table-column prop="actor" label="操作者" />
-                    <el-table-column prop="action" label="事件" />
-                    <el-table-column prop="result" label="结果" />
+                <el-table :data="recentEvents" size="small" empty-text="暂无操作记录">
+                    <el-table-column label="时间" width="150">
+                        <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
+                    </el-table-column>
+                    <el-table-column prop="actor_name" label="操作者" min-width="100" />
+                    <el-table-column prop="event_type" label="事件" min-width="160" show-overflow-tooltip />
+                    <el-table-column label="结果" width="80">
+                        <template #default="{ row }">
+                            <el-tag :type="outcomeType(row.outcome)" size="small">
+                                {{ outcomeText(row.outcome) }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
                 </el-table>
             </section>
         </div>
@@ -127,6 +116,12 @@
 import { ElMessage } from 'element-plus';
 import AppIcon from '@/components/AppIcon.vue';
 import { useAuthStore } from '@/stores/auth.js';
+import { getTenantOverview } from '@/api/overview';
+import { formatDateTime } from '@/utils/format.js';
+
+function emptyOverview() {
+    return { tenant: null, subscriptions: [], stats: {}, trend: [], recent_events: [] };
+}
 
 export default {
     name: 'TenantHome',
@@ -134,36 +129,210 @@ export default {
     data() {
         return {
             auth: useAuthStore(),
-            months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月'],
-            stats: [
-                { label: '成员数', value: '128', hint: '活跃成员 116', icon: 'user', color: '#409EFF' },
-                { label: '部门数', value: '12', hint: '组织层级 5 级', icon: 'wms', color: '#18b6a6' },
-                { label: '成员配额', value: '160', hint: '已用 128 / 160', icon: 'dashboard', color: '#a86bff' },
-                { label: '存储用量', value: '8 GB', hint: '配额 100 GB', icon: 'db', color: '#e6a23c' },
-            ],
-            recentEvents: [
-                { time: '10:24', actor: 'tenant_owner', action: '邀请成员', result: '成功' },
-                { time: '09:52', actor: 'tenant_admin', action: '调整角色', result: '成功' },
-                { time: '09:18', actor: 'system', action: '配额用量更新', result: '完成' },
-                { time: '08:40', actor: 'unknown', action: '越权访问', result: '拒绝' },
-            ],
+            loading: false,
+            overview: emptyOverview(),
         };
     },
     computed: {
+        tenantId() {
+            return this.auth.currentTenant?.tenant_id ?? this.auth.tenants?.[0]?.id ?? null;
+        },
+        stats() {
+            return this.overview.stats ?? {};
+        },
+        subscriptions() {
+            return this.overview.subscriptions ?? [];
+        },
+        openSubscriptions() {
+            return this.subscriptions.filter((item) => item.status === 'open');
+        },
+        activeSubscriptionNames() {
+            const names = new Map();
+            for (const item of this.openSubscriptions) {
+                if (!['active', 'trialing'].includes(item.effective_status)) continue;
+                if (!names.has(item.product_code)) {
+                    names.set(
+                        item.product_code,
+                        `${item.product_name}${item.plan_name ? `（${item.plan_name}）` : ''}`,
+                    );
+                }
+            }
+            const list = [...names.values()];
+            if (list.length <= 3) return list.join('、');
+            return `${list.slice(0, 3).join('、')} 等 ${list.length} 个`;
+        },
         currentTenantName() {
-            return this.auth.tenants?.[0]?.name ?? '尚未加载租户';
+            return (
+                this.overview.tenant?.name ??
+                this.auth.currentTenant?.tenant_name ??
+                this.auth.tenants?.find((item) => item.id === this.tenantId)?.name ??
+                '尚未选择租户'
+            );
         },
-        currentTenantStatus() {
-            return this.auth.tenants?.[0]?.status ?? '-';
+        heroMeta() {
+            const status =
+                this.overview.tenant?.status ??
+                this.auth.tenants?.find((item) => item.id === this.tenantId)?.status ??
+                '-';
+            const productText = this.activeSubscriptionNames
+                ? `：${this.activeSubscriptionNames}`
+                : '';
+            const endDates = this.openSubscriptions
+                .map((item) => item.ends_at)
+                .filter(Boolean)
+                .sort();
+            const endText = endDates.length ? ` · 最近到期 ${formatDateTime(endDates[0])}` : '';
+            return `状态：${this.tenantStatusText(status)} · 有效订阅 ${this.stats.subscriptions_active ?? 0} 个${productText}${endText}`;
         },
-        firstTenantId() {
-            return this.auth.tenants?.[0]?.id ?? null;
+        statsCards() {
+            const s = this.stats;
+            const quota = s.member_quota ?? {};
+            const quotaText = quota.is_unlimited
+                ? `配额不限 · 已用 ${quota.used_value ?? 0}`
+                : `配额 ${quota.used_value ?? 0} / ${quota.limit_value ?? 0}`;
+            const iot = s.iot ?? { enabled: false };
+            return [
+                {
+                    label: '成员数',
+                    value: s.members_total ?? '0',
+                    hint: `活跃 ${s.members_active ?? 0} · 暂停 ${s.members_suspended ?? 0} · ${quotaText}`,
+                    icon: 'user',
+                    color: '#409EFF',
+                },
+                {
+                    label: '部门数',
+                    value: s.departments_count ?? '0',
+                    hint: `组织层级 ${s.organization_depth ?? 0} 级`,
+                    icon: 'wms',
+                    color: '#18b6a6',
+                },
+                {
+                    label: '当前有效订阅',
+                    value: s.subscriptions_active ?? '0',
+                    hint: this.activeSubscriptionNames || '暂无有效订阅产品',
+                    icon: 'dashboard',
+                    color: '#a86bff',
+                },
+                iot.enabled
+                    ? {
+                          label: 'IoT 在线网关',
+                          value: `${iot.gateways_online ?? 0} / ${iot.gateways ?? 0}`,
+                          hint: `设备 ${iot.devices ?? 0} · 端点在线 ${iot.endpoints_online ?? 0}/${iot.endpoints ?? 0} · 点位 ${iot.points ?? 0}（已采集 ${iot.points_with_value ?? 0}）`,
+                          icon: 'rfid',
+                          color: '#e6a23c',
+                      }
+                    : {
+                          label: 'IoT 接入',
+                          value: '未订阅',
+                          hint: '在平台开通 IoT 产品订阅后可使用',
+                          icon: 'rfid',
+                          color: '#c0c4cc',
+                      },
+            ];
+        },
+        trend() {
+            return this.overview.trend ?? [];
+        },
+        recentEvents() {
+            return this.overview.recent_events ?? [];
+        },
+        seriesScale() {
+            const values = this.trend.flatMap((item) => [
+                Number(item.new_members ?? 0),
+                Number(item.events ?? 0),
+            ]);
+            return Math.max(1, ...values);
+        },
+        chartMax() {
+            return Math.max(1, Math.ceil(this.seriesScale / 5) * 5);
+        },
+        chartPoints() {
+            const items = this.trend;
+            const count = items.length;
+            const x = (index) => (count <= 1 ? 460 : 40 + (index * 840) / (count - 1));
+            const y = (value) => 220 - (Number(value ?? 0) / this.chartMax) * 185;
+            const build = (key) => {
+                const points = items.map((item, index) => ({
+                    x: Number(x(index).toFixed(1)),
+                    y: Number(y(item[key]).toFixed(1)),
+                }));
+                if (!points.length) return { line: '40,220 880,220', area: '40,220 880,220' };
+                const line = points.map((p) => `${p.x},${p.y}`).join(' ');
+                const area = `${points[0].x},220 ${line} ${points[points.length - 1].x},220`;
+                return { line, area };
+            };
+            return {
+                member: build('new_members'),
+                event: build('events'),
+            };
+        },
+        memberLinePoints() {
+            return this.chartPoints.member.line;
+        },
+        memberAreaPoints() {
+            return this.chartPoints.member.area;
+        },
+        eventLinePoints() {
+            return this.chartPoints.event.line;
+        },
+        eventAreaPoints() {
+            return this.chartPoints.event.area;
         },
     },
+    watch: {
+        tenantId(newId) {
+            if (newId) this.loadOverview();
+        },
+    },
+    mounted() {
+        this.loadOverview();
+    },
     methods: {
+        formatDateTime,
+        tenantStatusText(status) {
+            return (
+                { pending: '待开通', active: '活跃', suspended: '已暂停', closed: '已关闭' }[status] ??
+                status
+            );
+        },
+        tenantStatusType(status) {
+            return (
+                { pending: 'warning', active: 'success', suspended: 'warning', closed: 'info' }[
+                    status
+                ] ?? 'info'
+            );
+        },
+        outcomeText(outcome) {
+            return { success: '成功', failure: '失败', denied: '拒绝' }[outcome] ?? outcome ?? '-';
+        },
+        outcomeType(outcome) {
+            return { success: 'success', failure: 'danger', denied: 'warning' }[outcome] ?? 'info';
+        },
+        async loadOverview() {
+            const tenantId = this.tenantId;
+            if (!tenantId) {
+                this.overview = emptyOverview();
+                return;
+            }
+            this.loading = true;
+            try {
+                const response = await getTenantOverview(tenantId);
+                const data = response.data.data;
+                if (!data.ok) {
+                    ElMessage.error(data.error ?? '工作台概览加载失败');
+                    return;
+                }
+                this.overview = data;
+            } catch (error) {
+                ElMessage.error(error.response?.data?.code ?? '工作台概览加载失败');
+            } finally {
+                this.loading = false;
+            }
+        },
         async select(tenantId) {
             try {
                 await this.auth.selectTenant(tenantId);
+                await this.loadOverview();
             } catch (error) {
                 ElMessage.error(error.response?.data?.code ?? '成员身份校验失败');
             }
@@ -188,6 +357,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 16px;
     padding: 18px 20px;
     overflow: hidden;
 }
@@ -201,11 +371,19 @@ export default {
     font-size: 12px;
     color: #909399;
 }
-.tenant-result {
-    position: absolute;
-    right: 20px;
-    bottom: 8px;
-    width: 380px;
+.hero-side {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.hero-chip {
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #f4f6fa;
+    color: #606266;
+    font-size: 12px;
+    white-space: nowrap;
 }
 .stat-grid {
     display: grid;
@@ -233,8 +411,10 @@ export default {
 }
 .stat-foot {
     margin-top: 10px;
+    padding-right: 36px;
     font-size: 12px;
     color: #909399;
+    line-height: 1.5;
 }
 .stat-icon {
     position: absolute;
@@ -281,13 +461,6 @@ export default {
 }
 .legend-dot.blue { background: #409EFF; }
 .legend-dot.teal { background: #18b6a6; }
-.sample-tag {
-    padding: 2px 8px;
-    border-radius: 10px;
-    background: #f4f4f5;
-    color: #909399;
-    font-size: 11px;
-}
 .chart-wrap {
     padding: 0 16px 10px;
 }
@@ -311,19 +484,6 @@ export default {
 }
 .line-blue { stroke: #409EFF; }
 .line-teal { stroke: #18b6a6; }
-.marker-line {
-    stroke: #18b6a6;
-    stroke-width: 1;
-    stroke-dasharray: 4 4;
-}
-.tooltip rect {
-    fill: #ffffff;
-    stroke: #e4e7ed;
-}
-.tooltip text {
-    fill: #606266;
-    font-size: 11px;
-}
 .x-axis {
     display: flex;
     justify-content: space-between;

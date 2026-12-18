@@ -64,6 +64,29 @@ export function tenantInvitationTemplate({
     return { title, text, html };
 }
 
+export function iotAlertTemplate({ title, body, link, event }) {
+    const safeTitle = escapeHtml(title);
+    const safeBody = escapeHtml(String(body ?? '').slice(0, 4000));
+    const safeLink = escapeHtml(link);
+    const actionLabel = event === 'resolved' ? '查看告警记录' : '查看并处理告警';
+    const text = [title, '', String(body ?? '').slice(0, 4000), '', actionLabel, link].join('\n');
+    const html = `<!doctype html>
+<html lang="zh-CN">
+  <body style="margin:0;padding:0;background:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#303133;">
+    <div style="max-width:560px;margin:32px auto;padding:0 16px;">
+      <div style="background:#ffffff;border:1px solid #e4e7ed;border-radius:10px;padding:28px;">
+        <h2 style="margin:0 0 14px;font-size:20px;color:#1f2d3d;">${safeTitle}</h2>
+        <div style="font-size:14px;line-height:1.8;white-space:pre-wrap;">${safeBody}</div>
+        <p style="margin:22px 0 0;">
+          <a href="${safeLink}" style="display:inline-block;padding:10px 20px;background:#409eff;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;">${actionLabel}</a>
+        </p>
+      </div>
+    </div>
+  </body>
+</html>`;
+    return { title: safeTitle, text, html };
+}
+
 export function mailTestTemplate() {
     return {
         title: 'mtap 邮件配置测试',

@@ -153,7 +153,7 @@ export default {
                 ElMessage.error(error.response?.data?.code ?? '操作失败');
             }
         },
-        openAction(item) {
+        async openAction(item) {
             if (item.action_type === 'announcement.export') {
                 this.downloadExport(item);
                 return;
@@ -161,6 +161,19 @@ export default {
             if (item.action_type === 'platform.outbox') {
                 this.visible = false;
                 this.$router.push({ name: 'outbox' });
+                return;
+            }
+            if (item.action_type === 'iot.alert') {
+                const data =
+                    typeof item.action_data === 'string'
+                        ? JSON.parse(item.action_data || '{}')
+                        : item.action_data ?? {};
+                this.visible = false;
+                this.$router.push({
+                    path: '/iot/alerts',
+                    query: data.alert_id ? { alert_id: data.alert_id } : {},
+                });
+                if (!item.read_at) await this.markRead(item);
             }
         },
         async downloadExport(item) {

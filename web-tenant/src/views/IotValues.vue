@@ -15,24 +15,30 @@
             </el-table-column>
             <el-table-column label="协议端点" min-width="160">
                 <template #default="{ row }">
-                    <el-tag :type="row.protocol === 's7' ? 'primary' : 'success'" size="small">
-                        {{ row.protocol === 's7' ? 'S7' : 'Modbus TCP' }}
-                    </el-tag>
-                    <span class="endpoint-text">{{ row.endpoint_code }}</span>
-                    <el-tag
-                        :type="endpointStatusTag(row.endpoint_status)"
-                        size="small"
-                        class="endpoint-status"
-                    >
-                        {{ endpointStatusLabel(row.endpoint_status) }}
-                    </el-tag>
+                    <template v-if="row.point_kind === 'virtual'">
+                        <el-tag type="warning" size="small">计算点位</el-tag>
+                        <span class="endpoint-text">{{ row.rule_type === 'window_aggregate' ? '窗口聚合' : '表达式' }}</span>
+                    </template>
+                    <template v-else>
+                        <el-tag :type="row.protocol === 's7' ? 'primary' : 'success'" size="small">
+                            {{ row.protocol === 's7' ? 'S7' : 'Modbus TCP' }}
+                        </el-tag>
+                        <span class="endpoint-text">{{ row.endpoint_code }}</span>
+                        <el-tag
+                            :type="endpointStatusTag(row.endpoint_status)"
+                            size="small"
+                            class="endpoint-status"
+                        >
+                            {{ endpointStatusLabel(row.endpoint_status) }}
+                        </el-tag>
+                    </template>
                 </template>
             </el-table-column>
             <el-table-column label="数据点" min-width="150">
                 <template #default="{ row }">{{ row.point_name }}（{{ row.point_code }}）</template>
             </el-table-column>
             <el-table-column label="地址" min-width="110">
-                <template #default="{ row }">{{ row.address }}</template>
+                <template #default="{ row }">{{ row.address || '-' }}</template>
             </el-table-column>
             <el-table-column label="最新值" min-width="140">
                 <template #default="{ row }">

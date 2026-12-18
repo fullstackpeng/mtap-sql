@@ -1,5 +1,13 @@
 <template>
-    <div class="dashboard">
+    <div class="dashboard" v-loading="loading">
+        <div class="page-head">
+            <div>
+                <h2>运营概览</h2>
+                <p>平台租户、订阅、IoT 设备接入与待处理事项统计。</p>
+            </div>
+            <el-button :loading="loading" @click="load">刷新</el-button>
+        </div>
+
         <div class="stat-grid">
             <div v-for="item in stats" :key="item.label" class="stat-card">
                 <div class="stat-label">{{ item.label }}</div>
@@ -16,23 +24,22 @@
         <section class="panel trend-panel">
             <div class="panel-head">
                 <div>
-                    <div class="panel-title">租户增长趋势</div>
-                    <div class="panel-sub">新增租户与活跃租户变化</div>
+                    <div class="panel-title">近 7 天趋势</div>
+                    <div class="panel-sub">平台每日新增租户与新增订阅数量</div>
                 </div>
                 <div class="head-right">
                     <span class="legend-dot blue" />新增租户
-                    <span class="legend-dot teal" />活跃租户
-                    <span class="sample-tag">示例数据</span>
+                    <span class="legend-dot teal" />新增订阅
                 </div>
             </div>
             <div class="chart-wrap">
                 <svg viewBox="0 0 900 240" preserveAspectRatio="none" class="trend-svg">
                     <defs>
-                        <linearGradient id="tenantAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                        <linearGradient id="platformTenantArea" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stop-color="#409EFF" stop-opacity="0.36" />
                             <stop offset="100%" stop-color="#409EFF" stop-opacity="0.02" />
                         </linearGradient>
-                        <linearGradient id="activeAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                        <linearGradient id="platformSubArea" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stop-color="#18b6a6" stop-opacity="0.3" />
                             <stop offset="100%" stop-color="#18b6a6" stop-opacity="0.02" />
                         </linearGradient>
@@ -42,34 +49,17 @@
                         <line v-for="x in [180, 320, 460, 600, 740, 880]" :key="x" :x1="x" y1="30" :x2="x" y2="220" />
                     </g>
                     <g class="y-labels">
-                        <text x="4" y="34">80</text>
-                        <text x="4" y="84">60</text>
-                        <text x="4" y="134">40</text>
-                        <text x="4" y="184">20</text>
+                        <text x="4" y="34">{{ chartMax }}</text>
+                        <text x="4" y="134">{{ Math.ceil(chartMax / 2) }}</text>
                         <text x="14" y="224">0</text>
                     </g>
-                    <polygon
-                        points="40,220 180,206 320,178 460,140 600,104 740,72 880,54 900,52 900,220"
-                        fill="url(#tenantAreaGradient)"
-                    />
-                    <polygon
-                        points="40,220 180,214 320,198 460,176 600,150 740,126 880,108 900,104 900,220"
-                        fill="url(#activeAreaGradient)"
-                    />
-                    <polyline points="40,220 180,206 320,178 460,140 600,104 740,72 880,54 900,52" class="line-blue" />
-                    <polyline points="40,220 180,214 320,198 460,176 600,150 740,126 880,108 900,104" class="line-teal" />
-                    <line x1="600" y1="30" x2="600" y2="220" class="marker-line" />
-                    <g class="tooltip">
-                        <rect x="614" y="46" width="96" height="62" rx="6" />
-                        <text x="626" y="66">第 5 周</text>
-                        <circle cx="628" cy="81" r="3" fill="#409EFF" />
-                        <text x="638" y="85">新增 12</text>
-                        <circle cx="628" cy="99" r="3" fill="#18b6a6" />
-                        <text x="638" y="103">活跃 86</text>
-                    </g>
+                    <polygon :points="tenantAreaPoints" fill="url(#platformTenantArea)" />
+                    <polygon :points="subscriptionAreaPoints" fill="url(#platformSubArea)" />
+                    <polyline :points="tenantLinePoints" class="line-blue" />
+                    <polyline :points="subscriptionLinePoints" class="line-teal" />
                 </svg>
                 <div class="x-axis">
-                    <span v-for="week in weeks" :key="week">{{ week }}</span>
+                    <span v-for="item in trend" :key="item.date">{{ item.label }}</span>
                 </div>
             </div>
         </section>
@@ -77,27 +67,43 @@
         <div class="bottom-grid">
             <section class="panel list-panel">
                 <div class="panel-head">
-                    <div class="panel-title">最近开通租户</div>
-                    <span class="sample-tag">示例数据</span>
+                    <div class="panel-title">最近创建租户</div>
+                    <el-button link type="primary" @click="$router.push('/platform/tenants')">查看全部</el-button>
                 </div>
-                <el-table :data="recentTenants" size="small">
-                    <el-table-column prop="name" label="租户" />
-                    <el-table-column prop="code" label="编码" />
-                    <el-table-column prop="plan" label="套餐" />
-                    <el-table-column prop="status" label="状态" />
+                <el-table :data="recentTenants" size="small" empty-text="暂无租户数据">
+                    <el-table-column prop="name" label="租户" min-width="130" />
+                    <el-table-column prop="code" label="编码" min-width="130" />
+                    <el-table-column label="当前套餐" min-width="110">
+                        <template #default="{ row }">{{ row.plan_name || '-' }}</template>
+                    </el-table-column>
+                    <el-table-column label="状态" width="90">
+                        <template #default="{ row }">
+                            <el-tag :type="tenantStatusType(row.status)" size="small">
+                                {{ tenantStatusText(row.status) }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
                 </el-table>
             </section>
 
             <section class="panel list-panel">
                 <div class="panel-head">
-                    <div class="panel-title">最近审计事件</div>
-                    <span class="sample-tag">示例数据</span>
+                    <div class="panel-title">最近操作事件</div>
+                    <el-button link type="primary" @click="$router.push('/audit')">查看审计</el-button>
                 </div>
-                <el-table :data="recentEvents" size="small">
-                    <el-table-column prop="time" label="时间" width="110" />
-                    <el-table-column prop="actor" label="操作者" />
-                    <el-table-column prop="action" label="事件" />
-                    <el-table-column prop="result" label="结果" />
+                <el-table :data="recentEvents" size="small" empty-text="暂无操作事件">
+                    <el-table-column label="时间" width="150">
+                        <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
+                    </el-table-column>
+                    <el-table-column prop="actor_name" label="操作者" min-width="100" />
+                    <el-table-column prop="event_type" label="事件" min-width="150" show-overflow-tooltip />
+                    <el-table-column label="结果" width="80">
+                        <template #default="{ row }">
+                            <el-tag :type="outcomeType(row.outcome)" size="small">
+                                {{ outcomeText(row.outcome) }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
                 </el-table>
             </section>
         </div>
@@ -105,33 +111,154 @@
 </template>
 
 <script>
+import { ElMessage } from 'element-plus';
 import AppIcon from '@/components/AppIcon.vue';
+import { getPlatformOverview } from '@/api/overview';
+import { formatDateTime } from '@/utils/format.js';
+
+function emptyOverview() {
+    return { stats: {}, trend: [], recent_tenants: [], recent_events: [] };
+}
 
 export default {
     name: 'PlatformHome',
     components: { AppIcon },
     data() {
         return {
-            weeks: ['第1周', '第2周', '第3周', '第4周', '第5周', '第6周', '第7周', '第8周'],
-            stats: [
-                { label: '租户总数', value: '128', hint: '本月新增 12', icon: 'wms', color: '#409EFF' },
-                { label: '活跃租户', value: '96', hint: '活跃率 75%', icon: 'overview', color: '#18b6a6' },
-                { label: '订阅总数', value: '214', hint: '有效订阅 198', icon: 'dashboard', color: '#a86bff' },
-                { label: '待处理事项', value: '12', hint: '7 天内到期 5', icon: 'bell', color: '#e6a23c' },
-            ],
-            recentTenants: [
-                { name: '华东制造', code: 'huadong-mfg', plan: '企业版', status: '活跃' },
-                { name: '南方物流', code: 'nanfang-logistics', plan: '专业版', status: '试用' },
-                { name: '海城零售', code: 'haicheng-retail', plan: '企业版', status: '活跃' },
-                { name: '北辰科技', code: 'beichen-tech', plan: '基础版', status: '待审核' },
-            ],
-            recentEvents: [
-                { time: '10:24', actor: 'platform_owner', action: '开通租户', result: '成功' },
-                { time: '09:52', actor: 'security_admin', action: '授予角色', result: '成功' },
-                { time: '09:18', actor: 'system', action: '订阅到期提醒', result: '完成' },
-                { time: '08:40', actor: 'unknown', action: '登录失败', result: '拒绝' },
-            ],
+            loading: false,
+            overview: emptyOverview(),
         };
+    },
+    computed: {
+        stats() {
+            const s = this.overview.stats ?? {};
+            const pending =
+                Number(s.tenants_pending ?? 0) +
+                Number(s.subscriptions_expiring_7d ?? 0) +
+                Number(s.outbox_dead ?? 0);
+            return [
+                {
+                    label: '租户总数',
+                    value: s.tenants_total ?? '0',
+                    hint: `活跃 ${s.tenants_active ?? 0} · 待开通 ${s.tenants_pending ?? 0} · 本月新增 ${s.tenants_new_this_month ?? 0}`,
+                    icon: 'wms',
+                    color: '#409EFF',
+                },
+                {
+                    label: '有效订阅',
+                    value: s.subscriptions_active ?? '0',
+                    hint: `订阅总数 ${s.subscriptions_total ?? 0} · 7 天内到期 ${s.subscriptions_expiring_7d ?? 0}`,
+                    icon: 'dashboard',
+                    color: '#18b6a6',
+                },
+                {
+                    label: 'IoT 网关在线',
+                    value: `${s.iot_gateways_online ?? 0} / ${s.iot_gateways ?? 0}`,
+                    hint: `设备 ${s.iot_devices ?? 0} · 端点在线 ${s.iot_endpoints_online ?? 0}/${s.iot_endpoints ?? 0} · 点位 ${s.iot_points ?? 0}`,
+                    icon: 'rfid',
+                    color: '#a86bff',
+                },
+                {
+                    label: '待处理事项',
+                    value: String(pending),
+                    hint: `待开通租户 ${s.tenants_pending ?? 0} · 7 天内到期 ${s.subscriptions_expiring_7d ?? 0} · Outbox 死信 ${s.outbox_dead ?? 0}`,
+                    icon: 'bell',
+                    color: '#e6a23c',
+                },
+            ];
+        },
+        trend() {
+            return this.overview.trend ?? [];
+        },
+        recentTenants() {
+            return this.overview.recent_tenants ?? [];
+        },
+        recentEvents() {
+            return this.overview.recent_events ?? [];
+        },
+        seriesScale() {
+            const values = this.trend.flatMap((item) => [
+                Number(item.new_tenants ?? 0),
+                Number(item.new_subscriptions ?? 0),
+            ]);
+            return Math.max(1, ...values);
+        },
+        chartMax() {
+            return Math.max(1, Math.ceil(this.seriesScale / 5) * 5);
+        },
+        chartPoints() {
+            const items = this.trend;
+            const count = items.length;
+            const x = (index) => (count <= 1 ? 460 : 40 + (index * 840) / (count - 1));
+            const y = (value) => 220 - (Number(value ?? 0) / this.chartMax) * 185;
+            const build = (key) => {
+                const points = items.map((item, index) => ({
+                    x: Number(x(index).toFixed(1)),
+                    y: Number(y(item[key]).toFixed(1)),
+                }));
+                if (!points.length) return { line: '40,220 880,220', area: '40,220 880,220' };
+                const line = points.map((p) => `${p.x},${p.y}`).join(' ');
+                const area = `${points[0].x},220 ${line} ${points[points.length - 1].x},220`;
+                return { line, area };
+            };
+            return {
+                tenant: build('new_tenants'),
+                subscription: build('new_subscriptions'),
+            };
+        },
+        tenantLinePoints() {
+            return this.chartPoints.tenant.line;
+        },
+        tenantAreaPoints() {
+            return this.chartPoints.tenant.area;
+        },
+        subscriptionLinePoints() {
+            return this.chartPoints.subscription.line;
+        },
+        subscriptionAreaPoints() {
+            return this.chartPoints.subscription.area;
+        },
+    },
+    mounted() {
+        this.load();
+    },
+    methods: {
+        formatDateTime,
+        tenantStatusText(status) {
+            return (
+                { pending: '待开通', active: '活跃', suspended: '已暂停', closed: '已关闭' }[status] ??
+                status
+            );
+        },
+        tenantStatusType(status) {
+            return (
+                { pending: 'warning', active: 'success', suspended: 'warning', closed: 'info' }[
+                    status
+                ] ?? 'info'
+            );
+        },
+        outcomeText(outcome) {
+            return { success: '成功', failure: '失败', denied: '拒绝' }[outcome] ?? outcome ?? '-';
+        },
+        outcomeType(outcome) {
+            return { success: 'success', failure: 'danger', denied: 'warning' }[outcome] ?? 'info';
+        },
+        async load() {
+            this.loading = true;
+            try {
+                const response = await getPlatformOverview();
+                const data = response.data.data;
+                if (!data.ok) {
+                    ElMessage.error(data.error ?? '运营概览加载失败');
+                    return;
+                }
+                this.overview = data;
+            } catch (error) {
+                ElMessage.error(error.response?.data?.code ?? '运营概览加载失败');
+            } finally {
+                this.loading = false;
+            }
+        },
     },
 };
 </script>
@@ -141,6 +268,21 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+.page-head h2 {
+    margin: 0;
+    font-size: 20px;
+    color: #1f2d3d;
+}
+.page-head p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: #909399;
 }
 .stat-grid {
     display: grid;
@@ -168,8 +310,10 @@ export default {
 }
 .stat-foot {
     margin-top: 10px;
+    padding-right: 36px;
     font-size: 12px;
     color: #909399;
+    line-height: 1.5;
 }
 .stat-icon {
     position: absolute;
@@ -221,13 +365,6 @@ export default {
 }
 .legend-dot.blue { background: #409EFF; }
 .legend-dot.teal { background: #18b6a6; }
-.sample-tag {
-    padding: 2px 8px;
-    border-radius: 10px;
-    background: #f4f4f5;
-    color: #909399;
-    font-size: 11px;
-}
 .chart-wrap {
     padding: 0 16px 10px;
 }
@@ -251,19 +388,6 @@ export default {
 }
 .line-blue { stroke: #409EFF; }
 .line-teal { stroke: #18b6a6; }
-.marker-line {
-    stroke: #18b6a6;
-    stroke-width: 1;
-    stroke-dasharray: 4 4;
-}
-.tooltip rect {
-    fill: #ffffff;
-    stroke: #e4e7ed;
-}
-.tooltip text {
-    fill: #606266;
-    font-size: 11px;
-}
 .x-axis {
     display: flex;
     justify-content: space-between;

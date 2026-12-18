@@ -263,13 +263,14 @@ async function main() {
         }
         const iotProductId = iotProduct.rows[0].id;
         const iotFeature = await client.query(
-            `SELECT id FROM product.features WHERE product_id = $1 AND code = 'iot_management'`,
+            `SELECT id FROM product.features
+             WHERE product_id = $1 AND code IN ('iot_management', 'iot_processing', 'iot_alerting')`,
             [iotProductId],
         );
-        if (iotFeature.rowCount === 0) {
-            throw new Error('缺少 IoT 功能种子，请先执行迁移 V077。');
+        if (iotFeature.rowCount < 3) {
+            throw new Error('缺少 IoT 功能种子，请先执行迁移 V077/V081。');
         }
-        const iotFeatureId = iotFeature.rows[0].id;
+        const iotFeatureIds = iotFeature.rows.map((row) => row.id);
         const iotPlan = await client.query(
             `INSERT INTO product.plans (product_id, code, name, description, status)
              VALUES ($1, 'iot_dev', '开发 IoT 版', '本地开发 IoT 套餐', 'active')
@@ -301,14 +302,16 @@ async function main() {
             iotPlanVersionId = iotVersion.rows[0].id;
         }
         if (newIotVersion) {
-            await client.query(
-                `INSERT INTO product.plan_features
-                    (product_id, plan_version_id, feature_id, is_enabled)
-                 VALUES ($1, $2, $3, TRUE)
-                 ON CONFLICT (plan_version_id, feature_id)
-                 DO UPDATE SET is_enabled = TRUE`,
-                [iotProductId, iotPlanVersionId, iotFeatureId],
-            );
+            for (const featureId of iotFeatureIds) {
+                await client.query(
+                    `INSERT INTO product.plan_features
+                        (product_id, plan_version_id, feature_id, is_enabled)
+                     VALUES ($1, $2, $3, TRUE)
+                     ON CONFLICT (plan_version_id, feature_id)
+                     DO UPDATE SET is_enabled = TRUE`,
+                    [iotProductId, iotPlanVersionId, featureId],
+                );
+            }
             await client.query(
                 `UPDATE product.plan_versions
                  SET status = 'published', published_at = clock_timestamp()

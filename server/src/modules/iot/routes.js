@@ -1,7 +1,13 @@
 import { AppError, mapResult, ok } from '../../shared/errors.js';
 import { createToken, extractBearer, tokenDigest } from '../../shared/tokens.js';
 import { iotRepository } from './repository.js';
+import { ExpressionError, parseExpression } from './expression.js';
 import {
+    alertListQuerySchema,
+    alertParamsSchema,
+    alertRuleCreateBodySchema,
+    alertRuleParamsSchema,
+    alertRuleUpdateBodySchema,
     agentAckBodySchema,
     agentConfigQuerySchema,
     agentEndpointStatusBodySchema,
@@ -25,6 +31,7 @@ import {
     pointCreateBodySchema,
     pointParamsSchema,
     pointUpdateBodySchema,
+    processingPointListQuerySchema,
     tagDimensionCreateBodySchema,
     tagDimensionParamsSchema,
     tagDimensionUpdateBodySchema,
@@ -34,6 +41,8 @@ import {
     tenantParamsSchema,
     valuesQuerySchema,
     versionQuerySchema,
+    virtualPointCreateBodySchema,
+    virtualPointUpdateBodySchema,
 } from './schemas.js';
 
 const ENROLLMENT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -53,6 +62,29 @@ function issueEnrollmentCode() {
         hash: tokenDigest(code),
         expiresAt: new Date(Date.now() + ENROLLMENT_TTL_MS).toISOString(),
     };
+}
+
+function prepareVirtualPointBody(body) {
+    if (body.rule_type !== 'expression') {
+        return { body: { ...body, expression: null, data_type: body.data_type ?? 'float32' }, ast: null };
+    }
+    try {
+        const ast = parseExpression(body.expression ?? '');
+        return {
+            body: {
+                ...body,
+                expression: String(body.expression).trim(),
+                window_source: null,
+                aggregate_func: null,
+                window_seconds: null,
+                data_type: body.data_type ?? 'float32',
+            },
+            ast,
+        };
+    } catch (error) {
+        if (error instanceof ExpressionError) throw new AppError(422, 'INVALID_ARGUMENT');
+        throw error;
+    }
 }
 
 export async function registerIotRoutes(app) {
@@ -650,6 +682,246 @@ export async function registerIotRoutes(app) {
                     request.id,
                     Number(request.params.pid),
                     Number(request.query.version),
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    // ============ 租户端：数据加工 ============
+    app.get(
+        '/api/tenant/tenants/:tid/iot/processing-points',
+        {
+            schema: {
+                params: tenantParamsSchema,
+                querystring: processingPointListQuerySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const deviceId = request.query?.device_id ? Number(request.query.device_id) : null;
+            const result = mapResult(
+                await iotRepository.listProcessingPoints(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    deviceId,
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.post(
+        '/api/tenant/tenants/:tid/iot/processing-points',
+        {
+            schema: {
+                params: tenantParamsSchema,
+                body: virtualPointCreateBodySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const prepared = prepareVirtualPointBody(request.body);
+            const result = mapResult(
+                await iotRepository.createVirtualPoint(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    prepared.body,
+                    prepared.ast,
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.patch(
+        '/api/tenant/tenants/:tid/iot/processing-points/:pid',
+        {
+            schema: {
+                params: pointParamsSchema,
+                body: virtualPointUpdateBodySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const prepared = prepareVirtualPointBody(request.body);
+            const result = mapResult(
+                await iotRepository.updateVirtualPoint(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    Number(request.params.pid),
+                    prepared.body,
+                    prepared.ast,
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.delete(
+        '/api/tenant/tenants/:tid/iot/processing-points/:pid',
+        {
+            schema: {
+                params: pointParamsSchema,
+                querystring: versionQuerySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const result = mapResult(
+                await iotRepository.deleteVirtualPoint(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    Number(request.params.pid),
+                    Number(request.query.version),
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    // ============ 租户端：数据告警 ============
+    app.get(
+        '/api/tenant/tenants/:tid/iot/alert-rules',
+        { schema: { params: tenantParamsSchema, response: iotResponseSchema } },
+        async (request) => {
+            const result = mapResult(
+                await iotRepository.listAlertRules(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.post(
+        '/api/tenant/tenants/:tid/iot/alert-rules',
+        {
+            schema: {
+                params: tenantParamsSchema,
+                body: alertRuleCreateBodySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const result = mapResult(
+                await iotRepository.createAlertRule(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    request.body,
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.patch(
+        '/api/tenant/tenants/:tid/iot/alert-rules/:rid',
+        {
+            schema: {
+                params: alertRuleParamsSchema,
+                body: alertRuleUpdateBodySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const result = mapResult(
+                await iotRepository.updateAlertRule(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    Number(request.params.rid),
+                    request.body,
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.delete(
+        '/api/tenant/tenants/:tid/iot/alert-rules/:rid',
+        {
+            schema: {
+                params: alertRuleParamsSchema,
+                querystring: versionQuerySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const result = mapResult(
+                await iotRepository.deleteAlertRule(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    Number(request.params.rid),
+                    Number(request.query.version),
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.get(
+        '/api/tenant/tenants/:tid/iot/alerts',
+        {
+            schema: {
+                params: tenantParamsSchema,
+                querystring: alertListQuerySchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const query = request.query ?? {};
+            const result = mapResult(
+                await iotRepository.listAlerts(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    {
+                        limit: Number(query.limit ?? 50),
+                        offset: Number(query.offset ?? 0),
+                        status: query.status ?? null,
+                        severity: query.severity ?? null,
+                        deviceId: query.device_id ? Number(query.device_id) : null,
+                    },
+                ),
+            );
+            return ok(result, request.id);
+        },
+    );
+
+    app.post(
+        '/api/tenant/tenants/:tid/iot/alerts/:aid/ack',
+        {
+            schema: {
+                params: alertParamsSchema,
+                response: iotResponseSchema,
+            },
+        },
+        async (request) => {
+            const result = mapResult(
+                await iotRepository.ackAlert(
+                    app.pools.tenant,
+                    requireTokenHash(request),
+                    request.params.tid,
+                    request.id,
+                    Number(request.params.aid),
                 ),
             );
             return ok(result, request.id);

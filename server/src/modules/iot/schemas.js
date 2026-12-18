@@ -249,6 +249,133 @@ export const pointUpdateBodySchema = {
     },
 };
 
+export const alertRuleParamsSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['tid', 'rid'],
+    properties: {
+        tid: { type: 'string', pattern: idPattern },
+        rid: { type: 'string', pattern: idPattern },
+    },
+};
+
+export const alertParamsSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['tid', 'aid'],
+    properties: {
+        tid: { type: 'string', pattern: idPattern },
+        aid: { type: 'string', pattern: idPattern },
+    },
+};
+
+export const processingPointListQuerySchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+        device_id: { type: 'string', pattern: idPattern },
+    },
+};
+
+export const virtualPointCreateBodySchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['device_id', 'code', 'name', 'rule_type'],
+    properties: {
+        device_id: { type: 'string', pattern: idPattern },
+        code: { type: 'string', pattern: codePattern },
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        rule_type: { type: 'string', enum: ['expression', 'window_aggregate'] },
+        expression: nullableText(1000),
+        window_source: nullableText(140),
+        aggregate_func: {
+            type: ['string', 'null'],
+            enum: ['avg', 'min', 'max', 'sum', 'count', 'last', 'first', null],
+        },
+        window_seconds: { type: ['integer', 'null'], minimum: 1, maximum: 2592000 },
+        unit: nullableText(32),
+        data_type: { type: 'string', enum: ['float32', 'float64'] },
+        is_enabled: { type: 'boolean' },
+    },
+};
+
+export const virtualPointUpdateBodySchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name', 'rule_type', 'version'],
+    properties: {
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        rule_type: { type: 'string', enum: ['expression', 'window_aggregate'] },
+        expression: nullableText(1000),
+        window_source: nullableText(140),
+        aggregate_func: {
+            type: ['string', 'null'],
+            enum: ['avg', 'min', 'max', 'sum', 'count', 'last', 'first', null],
+        },
+        window_seconds: { type: ['integer', 'null'], minimum: 1, maximum: 2592000 },
+        unit: nullableText(32),
+        data_type: { type: 'string', enum: ['float32', 'float64'] },
+        is_enabled: { type: 'boolean' },
+        version: { type: 'integer', minimum: 1 },
+    },
+};
+
+const alertRuleBaseProperties = {
+    device_id: { type: 'string', pattern: idPattern },
+    name: { type: 'string', minLength: 1, maxLength: 120 },
+    target_type: { type: 'string', enum: ['point', 'endpoint'] },
+    target_point_id: { type: ['string', 'null'], pattern: idPattern },
+    target_endpoint_id: { type: ['string', 'null'], pattern: idPattern },
+    operator: {
+        type: ['string', 'null'],
+        enum: ['gt', 'gte', 'lt', 'lte', 'eq', 'neq', 'between', null],
+    },
+    threshold_value: { type: ['string', 'null'], maxLength: 40 },
+    threshold_value_max: { type: ['string', 'null'], maxLength: 40 },
+    consecutive_count: { type: 'integer', minimum: 1, maximum: 1000 },
+    duration_seconds: { type: 'integer', minimum: 0, maximum: 86400 },
+    severity: { type: 'string', enum: ['info', 'warning', 'critical'] },
+    cooldown_seconds: { type: 'integer', minimum: 0, maximum: 86400 },
+    notify_in_app: { type: 'boolean' },
+    notify_email: { type: 'boolean' },
+    notify_on_resolve: { type: 'boolean' },
+    recipient_member_ids: {
+        type: 'array',
+        maxItems: 50,
+        items: { type: 'string', pattern: idPattern },
+    },
+    is_enabled: { type: 'boolean' },
+};
+
+export const alertRuleCreateBodySchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['device_id', 'name', 'target_type'],
+    properties: alertRuleBaseProperties,
+};
+
+export const alertRuleUpdateBodySchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['device_id', 'name', 'target_type', 'version'],
+    properties: {
+        ...alertRuleBaseProperties,
+        version: { type: 'integer', minimum: 1 },
+    },
+};
+
+export const alertListQuerySchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+        offset: { type: 'integer', minimum: 0 },
+        status: { type: 'string', enum: ['active', 'resolved'] },
+        severity: { type: 'string', enum: ['info', 'warning', 'critical'] },
+        device_id: { type: 'string', pattern: idPattern },
+    },
+};
+
 export const tagDimensionCreateBodySchema = {
     type: 'object',
     additionalProperties: false,

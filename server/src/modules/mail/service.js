@@ -12,7 +12,12 @@ import {
     recordMailTest,
     updateMailSettings,
 } from './repository.js';
-import { announcementTemplate, mailTestTemplate, tenantInvitationTemplate } from './templates.js';
+import {
+    announcementTemplate,
+    iotAlertTemplate,
+    mailTestTemplate,
+    tenantInvitationTemplate,
+} from './templates.js';
 
 function transportOptions(settings, secret) {
     return {
@@ -370,6 +375,71 @@ export function createMailService(pools, config) {
         }
     }
 
+    async function sendIotAlert({ to, tenantId, alertId, title, body, link, event }) {
+        if (!to) {
+            return { sent: false, reason: 'NO_TARGET_EMAIL' };
+        }
+        const configuration = await loadSendConfiguration();
+        if (!configuration.ok) {
+            await recordMailSend(pools.platform, {
+                tenantId,
+                recipient: to,
+                templateCode: 'iot.alert',
+                status: 'skipped',
+                errorCode: configuration.reason,
+            });
+            return { sent: false, reason: configuration.reason };
+        }
+        const allowed = mapResult(await allowMailSend(pools.platform, tenantId, to));
+        if (!allowed.ok) {
+            await recordMailSend(pools.platform, {
+                tenantId,
+                recipient: to,
+                templateCode: 'iot.alert',
+                status: 'skipped',
+                errorCode: allowed.reason,
+            });
+            return { sent: false, reason: allowed.reason };
+        }
+
+        const template = iotAlertTemplate({ title, body, link, event });
+        const transport = nodemailer.createTransport(
+            transportOptions(configuration.settings, configuration.secret),
+        );
+        try {
+            await transport.sendMail({
+                from: fromHeader(configuration.settings),
+                to,
+                replyTo: configuration.settings.reply_to || undefined,
+                subject: template.title,
+                text: template.text,
+                html: template.html,
+            });
+            await recordMailSend(pools.platform, {
+                tenantId,
+                recipient: to,
+                templateCode: 'iot.alert',
+                status: 'sent',
+            });
+            return { sent: true };
+        } catch (error) {
+            await recordMailSend(pools.platform, {
+                tenantId,
+                recipient: to,
+                templateCode: 'iot.alert',
+                status: 'failed',
+                errorCode: typeof error?.code === 'string' ? error.code : 'MAIL_SEND_FAILED',
+            });
+            return {
+                sent: false,
+                reason: 'MAIL_SEND_FAILED',
+                detail: typeof error?.code === 'string' ? error.code : null,
+            };
+        } finally {
+            transport.close();
+        }
+    }
+
     return {
         getSettings,
         updateSettings,
@@ -377,6 +447,7 @@ export function createMailService(pools, config) {
         sendTenantInvitation,
         queueTenantInvitation,
         sendAnnouncementEmail,
+        sendIotAlert,
         isReady,
     };
 }
